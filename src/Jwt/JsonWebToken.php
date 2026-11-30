@@ -75,6 +75,9 @@ class JsonWebToken
      * Decode a JWT string, validating signature and well defined registered claims,
      * and optionally validate against a list of supplied claims
      *
+     * A token that cannot be decoded is not valid, whatever the reason: this
+     * method returns false for it and does not throw.
+     *
      * @param string             $jwtString    string containing the JWT to decode
      * @param array|\Traversable $assertClaims associative array, claim => value, of claims to assert
      *
@@ -82,9 +85,15 @@ class JsonWebToken
      */
     public function decode($jwtString, $assertClaims = array())
     {
+        if (!is_string($jwtString) || '' === $jwtString) {
+            return false;
+        }
         try {
             $values = JWT::decode($jwtString, new Key($this->key->getVerifying(), $this->algorithm));
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // \Throwable, not \Exception: the JWT library reads the header before it
+            // checks the signature, and a malformed field there (an "alg" or "kid"
+            // that is no string) raises a TypeError.
             return false;
         }
         foreach ($assertClaims as $claim => $assert) {

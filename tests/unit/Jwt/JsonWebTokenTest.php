@@ -98,4 +98,85 @@ class JsonWebTokenTest extends \PHPUnit\Framework\TestCase
         $result = $this->object->decode($token, ['uid' => true]);
         $this->assertFalse($result);
     }
+
+    /**
+     * Build an unsigned token around a header, the way a client that never
+     * held the key would.
+     *
+     * @param array<string, mixed> $header
+     */
+    private static function tokenWithHeader(array $header): string
+    {
+        $part = static fn (array $data): string => rtrim(strtr(base64_encode((string) json_encode($data)), '+/', '-_'), '=');
+
+        return $part($header) . '.' . $part(['uid' => 1, 'exp' => time() + 60]) . '.c2lnbmF0dXJl';
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function malformedHeaderProvider(): array
+    {
+        return [
+            'alg is a list'   => [['alg' => ['HS256'], 'typ' => 'JWT']],
+            'alg is a map'    => [['alg' => ['x' => 'HS256'], 'typ' => 'JWT']],
+            'kid is a list'   => [['alg' => 'HS256', 'typ' => 'JWT', 'kid' => ['k']]],
+            'alg is none'     => [['alg' => 'none', 'typ' => 'JWT']],
+            'alg is missing'  => [['typ' => 'JWT']],
+            'alg is a number' => [['alg' => 256, 'typ' => 'JWT']],
+        ];
+    }
+
+    /**
+     * The JWT library reads header fields before it checks the signature, and
+     * some malformed values raise a TypeError there rather than an exception.
+     *
+     * @param array<string, mixed> $header
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformedHeaderProvider')]
+    public function testDecodeRejectsMalformedHeaderWithoutThrowing(array $header): void
+    {
+        $this->assertFalse($this->object->decode(self::tokenWithHeader($header)));
+    }
+
+    public function testDecodeRejectsGarbageWithoutThrowing(): void
+    {
+        foreach (['a', 'a.b', 'a.b.c', '...', "\0.\0.\0", str_repeat('x', 4096)] as $garbage) {
+            $this->assertFalse($this->object->decode($garbage), var_export($garbage, true));
+        }
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function notATokenProvider(): array
+    {
+        return [
+            'empty string' => [''],
+            'null'         => [null],
+            'false'        => [false],
+            'integer'      => [123],
+            'array'        => [['a.b.c']],
+            'object'       => [new \stdClass()],
+        ];
+    }
+
+    /**
+     * @param mixed $input
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('notATokenProvider')]
+    public function testDecodeRejectsAnythingButANonEmptyString($input): void
+    {
+        $this->assertFalse($this->object->decode($input));
+    }
+
+    public function testDecodeStillAcceptsAValidTokenAfterRejectingBadOnes(): void
+    {
+        $token = $this->object->create(['uid' => 7], 60);
+        $this->assertFalse($this->object->decode(self::tokenWithHeader(['alg' => ['HS256']])));
+
+        $claims = $this->object->decode($token, ['uid' => 7]);
+        $this->assertIsObject($claims);
+        $this->assertSame(7, $claims->uid);
+    }
 }

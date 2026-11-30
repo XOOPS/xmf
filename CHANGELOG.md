@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Bug Fixes
+* `Jwt\JsonWebToken::decode()` returns `false` for every token it cannot decode. A token whose header holds an `alg` or `kid` that is no string made the JWT library raise a `TypeError`, which `decode()` did not catch, so `Jwt\TokenReader::fromString()`, `fromCookie()`, `fromRequest()` and `fromHeader()` ended the request with an error instead of returning `false`. A value that is no string, or an empty one, is refused before the library sees it; a number used to be read as its text
+
 ## [1.3.4-RC4] - 2026-11-21
 
 ### Bug Fixes
