@@ -60,20 +60,100 @@ class TokenReaderTest extends \PHPUnit\Framework\TestCase
         $this->assertFalse($actual);
     }
 
+    /**
+     * A token whose header a client wrote by hand: the "alg" is a list, which
+     * the JWT library rejects with a TypeError rather than an exception.
+     */
+    private static function tokenWithMalformedHeader(): string
+    {
+        $part = static fn (array $data): string => rtrim(strtr(base64_encode((string) json_encode($data)), '+/', '-_'), '=');
+
+        return $part(['alg' => ['HS256'], 'typ' => 'JWT']) . '.' . $part(['rat' => 'cute']) . '.c2lnbmF0dXJl';
+    }
+
+    public function testFromStringRejectsMalformedHeaderWithoutThrowing()
+    {
+        $this->assertFalse(TokenReader::fromString($this->testKey, self::tokenWithMalformedHeader()));
+    }
+
     public function testFromCookie()
     {
-        // Remove the following lines when you implement this test.
-        $this->markTestIncomplete(
-            'This test has not been implemented yet.'
-        );
+        $claims = array('rat' => 'cute');
+        $jwt = new JsonWebToken($this->testKey);
+        $saved = $_COOKIE;
+        try {
+            $_COOKIE = array('remember' => $jwt->create($claims, 60));
+            $actual = TokenReader::fromCookie($this->testKey, 'remember', $claims);
+            $this->assertIsObject($actual);
+            $this->assertSame('cute', $actual->rat);
+
+            $this->assertFalse(TokenReader::fromCookie($this->testKey, 'remember', array('rat' => 'odd')));
+            $this->assertFalse(TokenReader::fromCookie($this->testKey, 'no-such-cookie'));
+        } finally {
+            $_COOKIE = $saved;
+        }
+    }
+
+    public function testFromCookieRejectsMalformedHeaderWithoutThrowing()
+    {
+        $saved = $_COOKIE;
+        try {
+            $_COOKIE = array('remember' => self::tokenWithMalformedHeader());
+            $this->assertFalse(TokenReader::fromCookie($this->testKey, 'remember'));
+        } finally {
+            $_COOKIE = $saved;
+        }
     }
 
     public function testFromRequest()
     {
-        // Remove the following lines when you implement this test.
-        $this->markTestIncomplete(
-            'This test has not been implemented yet.'
-        );
+        $claims = array('rat' => 'cute');
+        $jwt = new JsonWebToken($this->testKey);
+        $saved = $_REQUEST;
+        try {
+            $_REQUEST = array('token' => $jwt->create($claims, 60));
+            $actual = TokenReader::fromRequest($this->testKey, 'token', $claims);
+            $this->assertIsObject($actual);
+            $this->assertSame('cute', $actual->rat);
+
+            $this->assertFalse(TokenReader::fromRequest($this->testKey, 'token', array('rat' => 'odd')));
+            $this->assertFalse(TokenReader::fromRequest($this->testKey, 'no-such-field'));
+        } finally {
+            $_REQUEST = $saved;
+        }
+    }
+
+    public function testFromRequestRejectsMalformedHeaderWithoutThrowing()
+    {
+        $saved = $_REQUEST;
+        try {
+            $_REQUEST = array('token' => self::tokenWithMalformedHeader());
+            $this->assertFalse(TokenReader::fromRequest($this->testKey, 'token'));
+        } finally {
+            $_REQUEST = $saved;
+        }
+    }
+
+    #[RunInSeparateProcess]
+    public function testFromHeaderRejectsMalformedHeaderWithoutThrowing()
+    {
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . self::tokenWithMalformedHeader();
+        $this->assertFalse(TokenReader::fromHeader($this->testKey));
+    }
+
+    #[RunInSeparateProcess]
+    public function testFromHeaderRejectsBearerWithoutAToken()
+    {
+        // The header is trimmed first, so "Bearer " alone is not a two-part value.
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ';
+        $this->assertFalse(TokenReader::fromHeader($this->testKey));
+    }
+
+    #[RunInSeparateProcess]
+    public function testFromHeaderRejectsMalformedTokenOnCustomHeader()
+    {
+        $_SERVER['HTTP_X_AUTH_TOKEN'] = self::tokenWithMalformedHeader();
+        $this->assertFalse(TokenReader::fromHeader($this->testKey, array(), 'X-Auth-Token'));
     }
 
     /**
