@@ -4,6 +4,12 @@
 
 ### Bug Fixes
 * `Jwt\JsonWebToken::decode()` returns `false` for every token it cannot decode. A token whose header holds an `alg` or `kid` that is no string made the JWT library raise a `TypeError`, which `decode()` did not catch, so `Jwt\TokenReader::fromString()`, `fromCookie()`, `fromRequest()` and `fromHeader()` ended the request with an error instead of returning `false`. A value that is no string, or an empty one, is refused before the library sees it; a number used to be read as its text
+* `Key\FileStorage::save()` creates a new key file under a temporary name and moves it into place, so a write that fails (a full disk, an interrupted request) no longer leaves an empty or partial key file where there was none. A key file that is already there, or a symbolic link in its place, is still written in place, as before. A failed write gives a warning that names the key and not the path, and `false` as before
+* `Key\FileStorage::fetch()` returns `false` for a key file that holds no key. An empty file, which a failed write can leave behind, was read as the key `1`, and `Key\Basic::getSigning()` and `getVerifying()` gave that as the key; they now give an empty string, as for a key that does not exist. A file cut off inside the key stopped the request with a parse error and is refused the same way. A site with such a file can restore it from a backup, which keeps the tokens signed with that key valid, or delete it: `Jwt\KeyFactory::build()` then creates a new key, and tokens signed with the old one are no longer accepted. `Key\Basic::getSigning()` and `getVerifying()` do not create a key themselves; a caller that uses `Key\Basic` directly calls `create()` first
+* `Key\Basic::create()` no longer replaces a key that another request stored at the same moment: with `Key\FileStorage` the first of several concurrent requests stores its key and the others keep using that one. This needs hard links (a file system that has them, and PHP's `link()` not disabled); without them, or with a symbolic link in the key file's place, the last request still wins, as before. A storage class that extends `Key\FileStorage` is still called through its own `save()`
+
+### Added
+* `Key\FileStorage::saveIfAbsent()`: stores a key only when none of that name exists, and tells the caller whether it did
 
 ## [1.3.4-RC4] - 2026-11-21
 

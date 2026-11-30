@@ -89,33 +89,281 @@ class FileStorage implements StorageInterface
     }
 
     /**
-     * Save key data by name
+     * Save key data by name, replacing a key of that name
+     *
+     * A new key is written under another name and then moved into place, so a
+     * reader never finds part of a key file. A key file that is already there,
+     * or a symbolic link in its place, is written in place as before: it keeps
+     * its owner, group and access mode, a read-only file is not replaced, and a
+     * link is followed. A write in place that fails can leave a damaged file,
+     * which fetch() then refuses.
      *
      * @param string $name key name
      * @param string $data key data, serialized to string if required
      *
      * @return boolean true if key saved, otherwise false
+     *
+     * @throws \DomainException          on data that is no string, or an empty one
+     * @throws \InvalidArgumentException on an unusable key name
      */
     public function save($name, $data)
     {
         if (empty($data) || !is_string($data)) {
             throw new \DomainException('Invalid key data');
         }
-        $fileContents = "<?php\n//**Warning** modifying this file will break things!\n"
-                        . 'return ' . var_export($data, true) . ";\n";
-        return (false !== file_put_contents($this->fileName($name), $fileContents));
+        $file = $this->fileName($name);
+        if ($this->isTaken($file)) {
+            $stored = $this->writeInPlace($file, $data);
+        } else {
+            $temp = $this->writeTemporary($file, $data);
+            try {
+                $stored = null !== $temp && $this->publish($temp, $file);
+                if (!$stored && null !== $temp && $this->isTaken($file)) {
+                    // Another request made the file meanwhile: write it as before, so its
+                    // access mode decides, as for any key file that is there.
+                    $stored = $this->writeInPlace($file, $data);
+                }
+            } finally {
+                $this->discard($temp);
+            }
+        }
+        if (!$stored) {
+            trigger_error('Failed to write the key file for: ' . $name, E_USER_WARNING);
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Save key data by name, unless a key of that name is already stored
+     *
+     * Several requests can find no key at the same moment and each bring one.
+     * The first to finish stores its key; the others get false and their key
+     * is dropped, so a key that is already in use is never replaced. This
+     * relies on hard links. Where there are none (the file system has none, or
+     * PHP's link() is disabled), or a symbolic link stands in the key file's
+     * place, a later creator can still replace the key, as save() does.
+     *
+     * @param string $name key name
+     * @param string $data key data, serialized to string if required
+     *
+     * @return boolean true if this call stored the key, false if a key was already
+     *                 there or the key could not be written
+     *
+     * @throws \DomainException          on data that is no string, or an empty one
+     * @throws \InvalidArgumentException on an unusable key name
+     */
+    public function saveIfAbsent($name, $data)
+    {
+        if (empty($data) || !is_string($data)) {
+            throw new \DomainException('Invalid key data');
+        }
+        $file = $this->fileName($name);
+        if (is_link($file)) {
+            // A link an administrator set up is written through, as save() does.
+            if (file_exists($file)) {
+                return false;
+            }
+            $stored = $this->writeInPlace($file, $data);
+        } else {
+            $temp = $this->writeTemporary($file, $data);
+            try {
+                $stored = null !== $temp && $this->publish($temp, $file);
+            } finally {
+                $this->discard($temp);
+            }
+            clearstatcache(true, $file);
+        }
+        if (!$stored && !file_exists($file)) {
+            trigger_error('Failed to write the key file for: ' . $name, E_USER_WARNING);
+        }
+
+        return $stored;
+    }
+
+    /**
+     * The text of a key file
+     *
+     * @param string $data key data
+     *
+     * @return string PHP code that returns the key
+     */
+    private function contents(string $data): string
+    {
+        return "<?php\n//**Warning** modifying this file will break things!\n"
+               . 'return ' . var_export($data, true) . ";\n";
+    }
+
+    /**
+     * Write a key file in place, as save() always did
+     *
+     * @param string $file the key file, or a symbolic link to it
+     * @param string $data key data
+     *
+     * @return bool true if the whole file was written
+     */
+    private function writeInPlace(string $file, string $data): bool
+    {
+        $contents = $this->contents($data);
+
+        return strlen($contents) === $this->quietly(static fn () => file_put_contents($file, $contents));
+    }
+
+    /**
+     * Run file calls without letting their PHP warnings out
+     *
+     * PHP's warnings of the file functions carry the full path, and an error
+     * handler that throws even for a suppressed warning would end the request
+     * with one. The callers report a failure by their return value instead.
+     *
+     * @template T
+     *
+     * @param callable(): T $call the file calls
+     *
+     * @return T what the calls returned
+     */
+    private function quietly(callable $call)
+    {
+        set_error_handler(static fn (): bool => true);
+        try {
+            return $call();
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * Give a complete temporary file the name of the key file, unless that name is taken
+     *
+     * @param string $temp the temporary file
+     * @param string $file the key file
+     *
+     * @return bool true if the temporary file now holds the key file's name
+     */
+    private function publish(string $temp, string $file): bool
+    {
+        // A name another request took is an outcome here, not a fault.
+        return $this->quietly(function () use ($temp, $file): bool {
+            // link() refuses a name that is taken, where rename() would replace the file.
+            // A function named in disable_functions does not exist, and calling it throws.
+            if (function_exists('link') && link($temp, $file)) {
+                return true;
+            }
+
+            // Without hard links: move the file into place, unless the name was taken meanwhile.
+            return !$this->isTaken($file) && rename($temp, $file);
+        });
+    }
+
+    /**
+     * Whether anything holds the key file's name now: a file, or a symbolic link
+     *
+     * Another request can take the name between two calls, so the answer can
+     * change while nothing in this process changes it.
+     *
+     * @param string $file the key file
+     *
+     * @return bool
+     *
+     * @phpstan-impure
+     */
+    private function isTaken(string $file): bool
+    {
+        // Another request can have made the file since PHP last looked.
+        clearstatcache(true, $file);
+
+        return file_exists($file) || is_link($file);
+    }
+
+    /**
+     * Write the contents of a key file under a temporary name beside it
+     *
+     * The file is created as a key file always was, with the access mode the
+     * process gives new files. Its name ends in ".php" as the key file's does: a
+     * web server that serves this directory runs such a file and shows nothing,
+     * where it would send a file of another type as text.
+     *
+     * @param string $file the key file
+     * @param string $data key data
+     *
+     * @return string|null the temporary file, or null if it could not be written in full
+     */
+    private function writeTemporary(string $file, string $data): ?string
+    {
+        $contents = $this->contents($data);
+        // Short and of one length, whatever the key name: no key file is named like this.
+        $temp = dirname($file) . '/' . bin2hex(random_bytes(8)) . '-key.tmp.php';
+
+        $created = false;
+        $complete = false;
+        try {
+            $complete = $this->quietly(static function () use ($temp, $contents, &$created): bool {
+                $handle = fopen($temp, 'x');
+                if (false === $handle) {
+                    return false;
+                }
+                $created = true;
+                try {
+                    $written = fwrite($handle, $contents);
+
+                    // fclose() reports no failure of its own; fsync() makes a file system that
+                    // holds back a write error (a full disk, a quota) report it here.
+                    return strlen($contents) === $written && (!function_exists('fsync') || fsync($handle));
+                } finally {
+                    fclose($handle);
+                }
+            });
+        } finally {
+            // Outside quietly(), so a file that cannot be removed is still reported; and
+            // only a file this call created, also when a write call threw.
+            if ($created && !$complete) {
+                $this->discard($temp);
+            }
+        }
+
+        return $complete ? $temp : null;
+    }
+
+    /**
+     * Remove a temporary file, if it is (still) there
+     *
+     * @param string|null $temp the temporary file
+     *
+     * @return void
+     */
+    private function discard(?string $temp): void
+    {
+        if (null !== $temp && is_file($temp) && !$this->quietly(static fn () => unlink($temp))) {
+            // A copy of the key stays beside the key file. It is a .php file, which a web
+            // server runs and shows nothing for, but an administrator should remove it.
+            trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
+        }
     }
 
     /**
      * Fetch key data by name
      *
+     * A key file holds a string that is not empty. A file that gives anything
+     * else is no key: an empty file, which an interrupted write can leave
+     * behind, is included as int 1, and that must not be read as the key "1". A
+     * file cut off inside the key does not parse.
+     *
      * @param string $name key name
      *
      * @return string|false key data (possibly serialized) or false on error
+     *
+     * @throws \InvalidArgumentException on an unusable key name
      */
     public function fetch($name)
     {
-        return include $this->fileName($name);
+        $file = $this->fileName($name);
+        try {
+            $data = include $file; // NOSONAR include_once would give true, not the key, on a second fetch
+        } catch (\ParseError $e) {
+            return false;
+        }
+
+        return (is_string($data) && '' !== $data) ? $data : false;
     }
 
     /**

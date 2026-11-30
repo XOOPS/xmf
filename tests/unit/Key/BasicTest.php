@@ -3,6 +3,7 @@ namespace Xmf\Test\Key;
 
 use Xmf\Key\ArrayStorage;
 use Xmf\Key\Basic;
+use Xmf\Key\FileStorage;
 use Xmf\Key\StorageInterface;
 
 class BasicTest extends \PHPUnit\Framework\TestCase
@@ -64,6 +65,81 @@ class BasicTest extends \PHPUnit\Framework\TestCase
 
         $actual = $this->object->create();
         $this->assertFalse($actual);
+    }
+
+    /**
+     * Run a test against a key kept in a private directory, removed afterwards.
+     *
+     * @param callable(string):void $test receives the directory
+     */
+    private function withKeyDirectory(callable $test): void
+    {
+        $dir = sys_get_temp_dir() . '/xmf-basic-' . bin2hex(random_bytes(8));
+        if (!mkdir($dir, 0700)) {
+            $this->fail('cannot create private test directory');
+        }
+        try {
+            $test($dir);
+        } finally {
+            foreach (array_diff((array) scandir($dir), ['.', '..']) as $file) {
+                unlink($dir . '/' . $file);
+            }
+            rmdir($dir);
+        }
+    }
+
+    public function testCreateOnFileStorageStoresOneKey()
+    {
+        $this->withKeyDirectory(function (string $dir): void {
+            $key = new Basic(new FileStorage($dir, 'fubar'), 'test');
+
+            $this->assertTrue($key->create());
+            $created = $key->getSigning();
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{128}$/', $created);
+
+            $this->assertFalse($key->create());
+            $this->assertSame($created, $key->getSigning());
+            $this->assertSame(['fubar-key-test.php'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+        });
+    }
+
+    /**
+     * A storage that extends FileStorage may do more in save() (encrypt the
+     * key, for one), so create() must keep going through it.
+     */
+    public function testCreateGoesThroughTheSaveOfAStorageSubclass()
+    {
+        $this->withKeyDirectory(function (string $dir): void {
+            $storage = new class ($dir, 'fubar') extends FileStorage {
+                /** @var int */
+                public $saves = 0;
+
+                public function save($name, $data)
+                {
+                    ++$this->saves;
+
+                    return parent::save($name, $data);
+                }
+            };
+            $key = new Basic($storage, 'test');
+
+            $this->assertTrue($key->create());
+            $this->assertSame(1, $storage->saves);
+            $this->assertFalse($key->create());
+            $this->assertSame(1, $storage->saves);
+        });
+    }
+
+    public function testADamagedKeyFileGivesNoKey()
+    {
+        $this->withKeyDirectory(function (string $dir): void {
+            // What an interrupted write leaves behind: PHP's include returns int 1 for it.
+            touch($dir . '/fubar-key-test.php');
+            $key = new Basic(new FileStorage($dir, 'fubar'), 'test');
+
+            $this->assertSame('', $key->getSigning());
+            $this->assertSame('', $key->getVerifying());
+        });
     }
 
     public function testKill()

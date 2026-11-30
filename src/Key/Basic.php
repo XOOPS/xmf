@@ -55,10 +55,18 @@ class Basic extends KeyAbstract
      */
     public function create()
     {
-        if (!$this->storage->exists($this->name)) {
-            return $this->storage->save($this->name, Random::generateKey());
+        if ($this->storage->exists($this->name)) {
+            return false;
         }
-        return false;
+        $key = Random::generateKey();
+        // Another request can have stored a key since the check above. The file
+        // storage then keeps that one, where save() would replace a key in use.
+        // Only the class itself: a storage that extends it may do more in save().
+        if ($this->storage instanceof FileStorage && FileStorage::class === get_class($this->storage)) {
+            return $this->storage->saveIfAbsent($this->name, $key);
+        }
+
+        return $this->storage->save($this->name, $key);
     }
 
     /**
