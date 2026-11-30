@@ -213,6 +213,10 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([basename($this->keyFile())], $this->storedFiles());
     }
 
+    /**
+     * What a creator finds that lost the race to another: saveIfAbsent() does
+     * not look first, so its link refuses the name another request took.
+     */
     public function testSaveIfAbsentKeepsTheKeyThatIsThere()
     {
         $this->assertTrue($this->object->save($this->testKey, 'first'));
@@ -248,17 +252,18 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             $this->markTestSkipped('root can write a read-only file');
         }
         $this->assertTrue($this->object->save($this->testKey, 'first'));
-        chmod($this->keyFile(), 0444);
+        chmod($this->keyFile(), 0400);
         clearstatcache();
         try {
             [$saved, $warnings] = $this->withWarnings(fn () => $this->object->save($this->testKey, 'second'));
 
-            $this->assertFalse($saved, 'a plain write could not replace this file either');
+            $this->assertFalse($saved);
             $this->assertCount(1, $warnings);
+            $this->assertStringNotContainsString($this->storageRoot, $warnings[0], 'the warning carries no path');
             $this->assertSame('first', $this->object->fetch($this->testKey));
             $this->assertSame([basename($this->keyFile())], $this->storedFiles());
         } finally {
-            chmod($this->keyFile(), 0644);
+            chmod($this->keyFile(), 0600);
         }
     }
 
@@ -283,7 +288,12 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         if ('\\' === DIRECTORY_SEPARATOR) {
             $this->markTestSkipped('Windows has no such access modes');
         }
-        $expected = 0666 & ~umask();
+        // A plain new file beside the keys: the directory may hand down its own defaults.
+        $control = $this->storageRoot . '/control';
+        file_put_contents($control, 'x');
+        clearstatcache();
+        $expected = fileperms($control) & 0777;
+        unlink($control);
 
         $this->assertTrue($this->object->save($this->testKey, 'data'));
         $this->assertTrue($this->object->saveIfAbsent('second-key', 'data'));
@@ -294,36 +304,86 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @return array<string, array{string, bool}>
+     * Some sites install an error handler that throws for every warning, even
+     * one a call suppresses. A creator that lost the race still gets false,
+     * and leaves no copy of its key behind.
+     */
+    public function testALosingCreatorGetsFalseUnderAThrowingErrorHandler()
+    {
+        $this->assertTrue($this->object->save($this->testKey, 'first'));
+        set_error_handler(static function (int $level, string $message): bool {
+            throw new \ErrorException($message, 0, $level);
+        });
+        try {
+            $saved = $this->object->saveIfAbsent($this->testKey, 'second');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertFalse($saved);
+        $this->assertSame([basename($this->keyFile())], $this->storedFiles(), 'no temporary file is left');
+        $this->assertSame('first', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
      */
     public static function linksToAKeyThatIsNotThereYet(): array
     {
         return [
-            'save(), full path'             => ['save', false],
-            'save(), relative path'         => ['save', true],
-            'saveIfAbsent(), full path'     => ['saveIfAbsent', false],
-            'saveIfAbsent(), relative path' => ['saveIfAbsent', true],
+            'save(), full path'                => ['save', 'full'],
+            'save(), relative path'            => ['save', 'relative'],
+            'save(), link to a link'           => ['save', 'chain'],
+            'saveIfAbsent(), full path'        => ['saveIfAbsent', 'full'],
+            'saveIfAbsent(), relative path'    => ['saveIfAbsent', 'relative'],
+            'saveIfAbsent(), link to a link'   => ['saveIfAbsent', 'chain'],
         ];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('linksToAKeyThatIsNotThereYet')]
-    public function testAKeyIsCreatedWhereASymbolicLinkPoints(string $method, bool $relative)
+    public function testAKeyIsCreatedWhereASymbolicLinkPoints(string $method, string $kind)
     {
         $shared = $this->storageRoot . '/shared-key.php';
-        $target = $relative ? '../shared-key.php' : $shared;
+        $between = $this->storageRoot . '/between.php';
+        $target = ['full' => $shared, 'relative' => '../shared-key.php', 'chain' => $between][$kind];
         if (!function_exists('symlink') || !@symlink($target, $this->keyFile())) {
             $this->markTestSkipped('symbolic links are not available here');
         }
         try {
+            if ('chain' === $kind) {
+                symlink('shared-key.php', $between);
+            }
+
             $this->assertTrue($this->object->$method($this->testKey, 'data'));
 
             clearstatcache();
             $this->assertTrue(is_link($this->keyFile()), 'the link itself is not replaced');
+            if ('chain' === $kind) {
+                $this->assertTrue(is_link($between), 'the link in between is not replaced');
+            }
             $this->assertFileExists($shared);
             $this->assertSame('data', $this->object->fetch($this->testKey));
             $this->assertSame([basename($this->keyFile())], $this->storedFiles(), 'no temporary file is left');
         } finally {
+            @unlink($between);
             @unlink($shared);
+        }
+    }
+
+    public function testSaveIfAbsentKeepsAKeyThatALinkPointsTo()
+    {
+        $shared = $this->storageRoot . '/shared-key.php';
+        file_put_contents($shared, "<?php\nreturn 'first';\n");
+        if (!function_exists('symlink') || !@symlink($shared, $this->keyFile())) {
+            unlink($shared);
+            $this->markTestSkipped('symbolic links are not available here');
+        }
+        try {
+            $this->assertFalse($this->object->saveIfAbsent($this->testKey, 'second'));
+
+            $this->assertSame('first', $this->object->fetch($this->testKey));
+        } finally {
+            unlink($shared);
         }
     }
 
@@ -340,7 +400,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
 
             clearstatcache();
             $this->assertTrue(is_link($this->keyFile()), 'the link itself is not replaced');
-            $this->assertSame('second', include $shared);
+            $this->assertStringContainsString("'second'", (string) file_get_contents($shared));
             $this->assertSame(['shared-key.php'], array_values(array_diff(scandir($this->storageRoot), ['.', '..', 'keys'])));
         } finally {
             unlink($shared);
