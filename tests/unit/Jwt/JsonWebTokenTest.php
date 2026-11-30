@@ -179,4 +179,31 @@ class JsonWebTokenTest extends \PHPUnit\Framework\TestCase
         $this->assertIsObject($claims);
         $this->assertSame(7, $claims->uid);
     }
+
+    /**
+     * A key that cannot be read is a fault of the site, not a token that is
+     * not valid, so it is not hidden behind false.
+     */
+    public function testDecodeLetsAnErrorFromTheKeyThrough(): void
+    {
+        $token = $this->object->create(['uid' => 7], 60);
+        $key = new class ($this->storage, 'testkey') extends Basic {
+            public function getVerifying()
+            {
+                throw new \Error('key storage failed');
+            }
+        };
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('key storage failed');
+        (new JsonWebToken($key))->decode($token);
+    }
+
+    public function testDecodeWithAnEmptyKeyReturnsFalse(): void
+    {
+        $token = $this->object->create(['uid' => 7], 60);
+        $empty = new Basic(new ArrayStorage(), 'nokey');
+
+        $this->assertFalse((new JsonWebToken($empty))->decode($token));
+    }
 }
