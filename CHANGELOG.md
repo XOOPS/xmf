@@ -4,6 +4,12 @@
 
 ### Bug Fixes
 * `Jwt\JsonWebToken::decode()` returns `false` for every token it cannot decode. A token whose header holds an `alg` or `kid` that is no string made the JWT library raise a `TypeError`, which `decode()` did not catch, so `Jwt\TokenReader::fromString()`, `fromCookie()`, `fromRequest()` and `fromHeader()` ended the request with an error instead of returning `false`. A value that is no string, or an empty one, is refused before the library sees it; a number used to be read as its text
+* `Key\FileStorage::save()` writes the key file under a temporary name and moves it into place, so a write that fails (a full disk, an interrupted request) leaves the previous key as it was instead of an empty or partial file. The new file keeps the access mode of the one it replaces, a key file that is read-only is still not replaced, and a key kept behind a symbolic link is replaced where it is kept. A failed write gives a warning that names the key and not the path, and `false` as before
+* `Key\FileStorage::fetch()` returns `false` for a key file that holds no key. An empty file, which a failed write could leave behind, was read as the key `1`, and `Key\Basic::getSigning()` and `getVerifying()` gave that as the key; they now give an empty string, as for a key that does not exist. A file cut off inside the key stopped the request with a parse error and is refused the same way. A site with such a file has to delete it; the next use creates a new key
+* `Key\Basic::create()` no longer replaces a key that another request stored at the same moment: with `Key\FileStorage` the first of several concurrent requests stores its key and the others keep using that one. This needs hard links (a file system that has them, and PHP's `link()` not disabled); without them the last request still wins, as before. A storage class that extends `Key\FileStorage` is still called through its own `save()`
+
+### Added
+* `Key\FileStorage::saveIfAbsent()`: stores a key only when none of that name exists, and tells the caller whether it did
 
 ## [1.3.4-RC4] - 2026-11-21
 
