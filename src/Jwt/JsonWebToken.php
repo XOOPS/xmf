@@ -79,7 +79,7 @@ class JsonWebToken
      * method returns false for it and does not throw. A key that cannot be read
      * is no fault of the token: an \Error raised while reading it is passed on.
      *
-     * @param string             $jwtString    string containing the JWT to decode
+     * @param mixed              $jwtString    string containing the JWT to decode; any other value gives false
      * @param array|\Traversable $assertClaims associative array, claim => value, of claims to assert
      *
      * @return object|false
