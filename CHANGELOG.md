@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.4-RC5] - 2026-11-30
+
 ### Bug Fixes
 * `Jwt\JsonWebToken::decode()` returns `false` for every token it cannot decode. A token whose header holds an `alg` or `kid` that is no string made the JWT library raise a `TypeError`, which `decode()` did not catch, so `Jwt\TokenReader::fromString()`, `fromCookie()`, `fromRequest()` and `fromHeader()` ended the request with an error instead of returning `false`. A value that is no string, or an empty one, is refused before the library sees it; a number used to be read as its text
 * `Key\FileStorage::save()` creates a new key file under a temporary name and moves it into place, so a write that fails (a full disk, an interrupted request) no longer leaves an empty or partial key file where there was none. A key file that is already there, or a symbolic link in its place, is still written in place, as before. A failed write gives a warning that names the key and not the path, and `false` as before
