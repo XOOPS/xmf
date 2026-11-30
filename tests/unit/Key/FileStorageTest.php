@@ -304,6 +304,29 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * Under an error handler that throws for every warning, a failed write
+     * reaches it only as the storage's own warning, which carries no path.
+     */
+    public function testAFailedWriteGivesAThrowingErrorHandlerNoPath()
+    {
+        // A directory in the key file's place: writing it in place fails.
+        mkdir($this->keyFile());
+        set_error_handler(static function (int $level, string $message): bool {
+            throw new \ErrorException($message, 0, $level);
+        });
+        try {
+            $this->object->save($this->testKey, 'data');
+            $this->fail('the failed write raised no warning');
+        } catch (\ErrorException $e) {
+            $this->assertSame(E_USER_WARNING, $e->getSeverity());
+            $this->assertStringNotContainsString($this->storageRoot, $e->getMessage(), 'the warning carries no path');
+        } finally {
+            restore_error_handler();
+            rmdir($this->keyFile());
+        }
+    }
+
+    /**
      * Some sites install an error handler that throws for every warning, even
      * one a call suppresses. A creator that lost the race still gets false,
      * and leaves no copy of its key behind.

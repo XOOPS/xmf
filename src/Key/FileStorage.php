@@ -112,14 +112,13 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        if (file_exists($file) || is_link($file)) {
+        if ($this->isTaken($file)) {
             $stored = $this->writeInPlace($file, $data);
         } else {
             $temp = $this->writeTemporary($file, $data);
             try {
                 $stored = null !== $temp && $this->publish($temp, $file);
-                clearstatcache(true, $file);
-                if (!$stored && null !== $temp && (file_exists($file) || is_link($file))) {
+                if (!$stored && null !== $temp && $this->isTaken($file)) {
                     // Another request made the file meanwhile: write it as before, so its
                     // access mode decides, as for any key file that is there.
                     $stored = $this->writeInPlace($file, $data);
@@ -207,8 +206,30 @@ class FileStorage implements StorageInterface
     {
         $contents = $this->contents($data);
 
-        // The PHP warning would carry the full path.
-        return strlen($contents) === @file_put_contents($file, $contents);
+        return strlen($contents) === $this->quietly(static fn () => file_put_contents($file, $contents));
+    }
+
+    /**
+     * Run file calls without letting their PHP warnings out
+     *
+     * PHP's warnings of the file functions carry the full path, and an error
+     * handler that throws even for a suppressed warning would end the request
+     * with one. The callers report a failure by their return value instead.
+     *
+     * @template T
+     *
+     * @param callable(): T $call the file calls
+     *
+     * @return T what the calls returned
+     */
+    private function quietly(callable $call)
+    {
+        set_error_handler(static fn (): bool => true);
+        try {
+            return $call();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
@@ -221,23 +242,37 @@ class FileStorage implements StorageInterface
      */
     private function publish(string $temp, string $file): bool
     {
-        // A name another request took is an outcome here, not a fault: its warning must
-        // not reach an error handler that throws even for a suppressed warning. PHP's
-        // warnings would also carry the full path.
-        set_error_handler(static fn (): bool => true);
-        try {
+        // A name another request took is an outcome here, not a fault.
+        return $this->quietly(function () use ($temp, $file): bool {
             // link() refuses a name that is taken, where rename() would replace the file.
             // A function named in disable_functions does not exist, and calling it throws.
             if (function_exists('link') && link($temp, $file)) {
                 return true;
             }
-            clearstatcache(true, $file);
 
             // Without hard links: move the file into place, unless the name was taken meanwhile.
-            return !file_exists($file) && !is_link($file) && rename($temp, $file);
-        } finally {
-            restore_error_handler();
-        }
+            return !$this->isTaken($file) && rename($temp, $file);
+        });
+    }
+
+    /**
+     * Whether anything holds the key file's name now: a file, or a symbolic link
+     *
+     * Another request can take the name between two calls, so the answer can
+     * change while nothing in this process changes it.
+     *
+     * @param string $file the key file
+     *
+     * @return bool
+     *
+     * @phpstan-impure
+     */
+    private function isTaken(string $file): bool
+    {
+        // Another request can have made the file since PHP last looked.
+        clearstatcache(true, $file);
+
+        return file_exists($file) || is_link($file);
     }
 
     /**
@@ -258,20 +293,30 @@ class FileStorage implements StorageInterface
         $contents = $this->contents($data);
         // Short and of one length, whatever the key name: no key file is named like this.
         $temp = dirname($file) . '/' . bin2hex(random_bytes(8)) . '-key.tmp.php';
-        // The PHP warnings of the file functions would carry the full path.
-        $handle = @fopen($temp, 'x');
-        if (false === $handle) {
-            return null;
-        }
+
+        $created = false;
         $complete = false;
         try {
-            $written = @fwrite($handle, $contents);
-            // fclose() reports no failure of its own; fsync() makes a file system that
-            // holds back a write error (a full disk, a quota) report it here.
-            $complete = strlen($contents) === $written && (!function_exists('fsync') || @fsync($handle));
+            $complete = $this->quietly(static function () use ($temp, $contents, &$created): bool {
+                $handle = fopen($temp, 'x');
+                if (false === $handle) {
+                    return false;
+                }
+                $created = true;
+                try {
+                    $written = fwrite($handle, $contents);
+
+                    // fclose() reports no failure of its own; fsync() makes a file system that
+                    // holds back a write error (a full disk, a quota) report it here.
+                    return strlen($contents) === $written && (!function_exists('fsync') || fsync($handle));
+                } finally {
+                    fclose($handle);
+                }
+            });
         } finally {
-            fclose($handle);
-            if (!$complete) {
+            // Outside quietly(), so a file that cannot be removed is still reported; and
+            // only a file this call created, also when a write call threw.
+            if ($created && !$complete) {
                 $this->discard($temp);
             }
         }
@@ -288,8 +333,10 @@ class FileStorage implements StorageInterface
      */
     private function discard(?string $temp): void
     {
-        if (null !== $temp && is_file($temp)) {
-            @unlink($temp);
+        if (null !== $temp && is_file($temp) && !$this->quietly(static fn () => unlink($temp))) {
+            // A copy of the key stays beside the key file. It is a .php file, which a web
+            // server runs and shows nothing for, but an administrator should remove it.
+            trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
         }
     }
 
