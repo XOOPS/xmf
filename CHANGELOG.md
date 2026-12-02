@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Bug Fixes
+* `Key\FileStorage` drops the copy of a key file that OPcache holds when it writes or deletes the file, where PHP lets it (not under an `opcache.restrict_api` that excludes the site, or with `opcache_invalidate()` disabled), so a replaced or deleted key is no longer served from the cache where timestamp validation is off (`opcache.validate_timestamps=0`). `fetch()` that gets no key from a cached copy drops it and reads the file once more. With `opcache.enable_file_override`, `exists()` no longer reports a deleted key as still there
+* `Key\FileStorage::fetch()` prints nothing: a key file that lost its opening PHP tag printed the key into the page. It returns `false` for such a file, as before
+* `Key\FileStorage::fetch()` returns `false` for a key file whose code throws an `Error` as it runs (one damaged so that it names a constant or function that does not exist), as it does for one that does not parse, instead of letting the `Error` through; `replaceIfDamaged()` now replaces such a key, and `Jwt\JsonWebToken::decode()` returns `false` with it, as with a key file that does not parse (an `Error` that a key storage raises itself is still passed on). A warning that a site's error handler turns into an exception still reaches the caller of `fetch()`
+
+### Added
+* `Key\FileStorage::replaceIfDamaged()`: replaces a stored key that `fetch()` refuses, or that a check the caller passes does not accept, unless another request has replaced it already. Concurrent callers take a lock, a file named like the key file with `.lock` in place of `.php` that stays beside it; the first replaces the key and the others keep the replacement, as long as their own check accepts it. The key is replaced through `save()`; a missing key is stored as `saveIfAbsent()` stores it, so a key that `Key\Basic::create()` stores meanwhile is kept (a storage class that extends `Key\FileStorage` with its own `save()` but no `saveIfAbsent()` is called through its `save()`, as `Key\Basic::create()` calls it). Where the lock cannot be taken, the key is checked and replaced without it: of several concurrent callers that all find it damaged, the last to write wins. Only this method takes the lock, so a key that `delete()` removes and `Key\Basic::create()` stores again while it runs can still be replaced. A storage class that extends `Key\FileStorage` with its own `fetch()` is judged by its `fetch()` alone. Where OPcache cannot be made to drop a damaged copy of the key file (`opcache.restrict_api`, `opcache_invalidate()` disabled, a file cache only), a key file on disk that holds a key in the form `save()` writes, and that the caller's check accepts, is kept
+
 ## [1.3.4-RC5] - 2026-11-30
 
 ### Bug Fixes

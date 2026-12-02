@@ -50,6 +50,10 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         foreach ($this->storedFiles() as $file) {
             @unlink($this->storageDir . '/' . $file);
         }
+        // What the tests that run child processes put beside the storage directory.
+        foreach (array_merge(glob($this->storageRoot . '/child-*') ?: [], [$this->storageRoot . '/go']) as $file) {
+            @unlink($file);
+        }
         @rmdir($this->storageDir);
         @rmdir($this->storageRoot);
     }
@@ -190,6 +194,8 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             'returns an array'                  => ["<?php\nreturn array('key');\n"],
             'returns an empty string'           => ["<?php\nreturn '';\n"],
             'cut off inside the key'            => ["<?php\nreturn 'abc"],
+            'lost the quote before the key'     => ["<?php\nreturn abc';\n"],
+            'throws an error'                   => ["<?php\nreturn xmf_no_such_constant;\n"],
         ];
     }
 
@@ -204,6 +210,25 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         file_put_contents($this->keyFile(), $contents);
 
         $this->assertFalse($this->object->fetch($this->testKey));
+    }
+
+    /**
+     * fetch() refuses a file whose code throws an Error, but a warning that
+     * the site's error handler turns into an exception still reaches the caller.
+     */
+    public function testFetchLetsAnExceptionFromTheErrorHandlerThrough()
+    {
+        set_error_handler(static function (int $level, string $message): bool {
+            throw new \ErrorException($message, 0, $level);
+        });
+        try {
+            $this->object->fetch($this->testKey);
+            $this->fail('the warning for the missing key file did not reach the error handler');
+        } catch (\ErrorException $e) {
+            $this->assertSame(E_WARNING, $e->getSeverity());
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public function testSaveIfAbsentStoresAKeyWhenThereIsNone()
@@ -466,10 +491,12 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     public function testUnusableNameIsRefusedByEveryMethod($name)
     {
         $calls = [
-            'save'   => fn () => $this->object->save($name, 'data'),
-            'fetch'  => fn () => $this->object->fetch($name),
-            'exists' => fn () => $this->object->exists($name),
-            'delete' => fn () => $this->object->delete($name),
+            'save'             => fn () => $this->object->save($name, 'data'),
+            'saveIfAbsent'     => fn () => $this->object->saveIfAbsent($name, 'data'),
+            'replaceIfDamaged' => fn () => $this->object->replaceIfDamaged($name, 'data'),
+            'fetch'            => fn () => $this->object->fetch($name),
+            'exists'           => fn () => $this->object->exists($name),
+            'delete'           => fn () => $this->object->delete($name),
         ];
         foreach ($calls as $method => $call) {
             try {
@@ -482,5 +509,643 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         // Nothing was written, inside the storage directory or beside it.
         $this->assertSame([], array_values(array_diff(scandir($this->storageDir), ['.', '..'])));
         $this->assertSame(['keys'], array_values(array_diff(scandir($this->storageRoot), ['.', '..'])));
+    }
+
+    /**
+     * @return string the lock file that guards the replacement of the test key
+     */
+    private function lockFile(): string
+    {
+        return $this->storageDir . '/fubar-key-' . $this->testKey . '.lock';
+    }
+
+    /**
+     * @return list<string> the key file and the lock file, as storedFiles() lists them
+     */
+    private function keyAndLockFiles(): array
+    {
+        $files = [basename($this->keyFile()), basename($this->lockFile())];
+        sort($files);
+
+        return $files;
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function damagedKeyFiles(): array
+    {
+        return [
+            'empty file'          => [''],
+            'file without a key'  => ["<?php\n"],
+            'key cut off'         => ["<?php\nreturn 'abc"],
+            'throws an error'     => ["<?php\nreturn xmf_no_such_constant;\n"],
+            'no opening tag'      => ['the key'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('damagedKeyFiles')]
+    public function testReplaceIfDamagedReplacesADamagedKey(string $contents)
+    {
+        file_put_contents($this->keyFile(), $contents);
+        // A file without its opening tag would print the key into the page.
+        $this->expectOutputString('');
+
+        $level = ob_get_level();
+        [$replaced, $warnings] = $this->withWarnings(fn () => $this->object->replaceIfDamaged($this->testKey, 'new'));
+
+        $this->assertSame($level, ob_get_level());
+        $this->assertTrue($replaced);
+        $this->assertSame([], $warnings);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
+        $this->assertSame($this->keyAndLockFiles(), $this->storedFiles(), 'only the key and its lock are there');
+    }
+
+    public function testFetchPrintsNothingForAFileWithoutItsOpeningTag()
+    {
+        file_put_contents($this->keyFile(), 'the key');
+        $this->expectOutputString('');
+
+        $this->assertFalse($this->object->fetch($this->testKey));
+    }
+
+    /**
+     * Basic::create() stores a key without the lock. A replacement that found
+     * no key must not overwrite one that create() stores meanwhile: here
+     * create() stores its key the moment the replacement reads the key file.
+     * A replacement that looks for the file before it reads never reads a
+     * missing one, so the other request stores nothing and the replacement's
+     * key stands; one that read first would have the other request store its
+     * key and then overwrite it.
+     */
+    public function testAKeyStoredWhileTheReplacementLooksIsKept()
+    {
+        $other = new FileStorage($this->storageDir, 'fubar');
+        $storage = new class ($this->storageDir, 'fubar', $other, $this->testKey) extends FileStorage {
+            /** @var bool whether the other request stored its key */
+            public $published = false;
+
+            public function __construct(string $dir, string $secret, private FileStorage $other, private string $key)
+            {
+                parent::__construct($dir, $secret);
+            }
+
+            public function fetch($name)
+            {
+                $data = parent::fetch($name);
+                if (!$this->published && $name === $this->key) {
+                    // Right after this read, before the caller acts on it.
+                    $this->published = $this->other->saveIfAbsent($name, 'theirs');
+                }
+
+                return $data;
+            }
+        };
+
+        $replaced = $storage->replaceIfDamaged($this->testKey, 'new');
+
+        $this->assertFalse($storage->published, 'the replacement read a key file it had not found');
+        $this->assertTrue($replaced);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * A key that create() stores just before the replacement stores its own is
+     * kept, and the replacement reports that it stored nothing.
+     */
+    public function testAKeyStoredJustBeforeTheReplacementStoresItsOwnIsKept()
+    {
+        $other = new FileStorage($this->storageDir, 'fubar');
+        $storage = new class ($this->storageDir, 'fubar', $other) extends FileStorage {
+            public function __construct(string $dir, string $secret, private FileStorage $other)
+            {
+                parent::__construct($dir, $secret);
+            }
+
+            public function saveIfAbsent($name, $data)
+            {
+                $this->other->saveIfAbsent($name, 'theirs');
+
+                return parent::saveIfAbsent($name, $data);
+            }
+        };
+
+        $this->assertFalse($storage->replaceIfDamaged($this->testKey, 'new'));
+        $this->assertSame('theirs', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * A storage class that does more in save() reaches the key file only
+     * through save(), also for a key that is missing.
+     */
+    public function testAMissingKeyIsStoredThroughTheSaveOfAStorageThatExtendsThisOne()
+    {
+        $storage = new class ($this->storageDir, 'fubar') extends FileStorage {
+            public function save($name, $data)
+            {
+                return parent::save($name, strrev($data));
+            }
+        };
+
+        $this->assertTrue($storage->replaceIfDamaged($this->testKey, 'abc'));
+        $this->assertSame('cba', $this->object->fetch($this->testKey));
+    }
+
+    public function testReplaceIfDamagedKeepsAnIntactKey()
+    {
+        $this->assertTrue($this->object->save($this->testKey, 'first'));
+
+        $this->assertFalse($this->object->replaceIfDamaged($this->testKey, 'second'));
+        $this->assertSame('first', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * fetch() takes any string that is not empty as a key; a caller can hold
+     * its keys to a stricter form.
+     */
+    public function testReplaceIfDamagedAsksTheCallerWhetherAKeyIsIntact()
+    {
+        $hex = static fn (string $key): bool => 1 === preg_match('/^[0-9a-f]+$/D', $key);
+        $this->assertTrue($this->object->save($this->testKey, 'not hex'));
+
+        $this->assertFalse($this->object->replaceIfDamaged($this->testKey, 'abc', static fn (): bool => true));
+        $this->assertSame('not hex', $this->object->fetch($this->testKey));
+        $this->assertTrue($this->object->replaceIfDamaged($this->testKey, 'abc', $hex));
+        $this->assertSame('abc', $this->object->fetch($this->testKey));
+        $this->assertFalse($this->object->replaceIfDamaged($this->testKey, 'def', $hex));
+        $this->assertSame('abc', $this->object->fetch($this->testKey));
+        // Only true counts: a check that returns 1 does not keep the key.
+        $this->assertTrue($this->object->replaceIfDamaged($this->testKey, 'def', static fn () => 1));
+    }
+
+    public function testReplaceIfDamagedStoresAMissingKey()
+    {
+        [$replaced, $warnings] = $this->withWarnings(fn () => $this->object->replaceIfDamaged($this->testKey, 'new'));
+
+        $this->assertTrue($replaced);
+        $this->assertSame([], $warnings, 'a missing key file is no failure, and its path is not reported');
+        $this->assertSame('new', $this->object->fetch($this->testKey));
+        $this->assertSame($this->keyAndLockFiles(), $this->storedFiles());
+    }
+
+    public function testReplaceIfDamagedRefusesEmptyData()
+    {
+        file_put_contents($this->keyFile(), '');
+
+        $this->expectException(\DomainException::class);
+        $this->object->replaceIfDamaged($this->testKey, '');
+    }
+
+    public function testReplaceIfDamagedKeepsTheAccessModeOfTheKeyFile()
+    {
+        if ('\\' === DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows has no such access modes');
+        }
+        file_put_contents($this->keyFile(), '');
+        chmod($this->keyFile(), 0640);
+
+        $this->assertTrue($this->object->replaceIfDamaged($this->testKey, 'new'));
+        clearstatcache();
+        $this->assertSame(0640, fileperms($this->keyFile()) & 0777);
+    }
+
+    /**
+     * A key file that cannot be written stays as it is. Under an error handler
+     * that throws for every warning, the failure reaches it only as the
+     * storage's own warning, which carries no path.
+     */
+    public function testAFailedReplacementGivesAThrowingErrorHandlerNoPath()
+    {
+        // A directory in the key file's place: it holds no key, and writing it fails.
+        mkdir($this->keyFile());
+        set_error_handler(static function (int $level, string $message): bool {
+            throw new \ErrorException($message, 0, $level);
+        });
+        try {
+            $this->object->replaceIfDamaged($this->testKey, 'new');
+            $this->fail('the failed write raised no warning');
+        } catch (\ErrorException $e) {
+            $this->assertSame(E_USER_WARNING, $e->getSeverity());
+            $this->assertStringNotContainsString($this->storageRoot, $e->getMessage(), 'the warning carries no path');
+        } finally {
+            restore_error_handler();
+            rmdir($this->keyFile());
+        }
+        // The lock was released: it is free, and the next call takes it again.
+        $handle = fopen($this->lockFile(), 'c');
+        $this->assertNotFalse($handle, 'cannot open the lock file');
+        try {
+            $this->assertTrue(flock($handle, LOCK_EX | LOCK_NB), 'the lock is free');
+        } finally {
+            fclose($handle);
+        }
+        $this->assertTrue($this->object->replaceIfDamaged($this->testKey, 'new'));
+    }
+
+    public function testTheLockIsReleasedWhenTheCallersCheckThrows()
+    {
+        file_put_contents($this->keyFile(), "<?php\nreturn 'old';\n");
+        try {
+            $this->object->replaceIfDamaged($this->testKey, 'new', static function (): bool {
+                throw new \RuntimeException('check failed');
+            });
+            $this->fail('the exception of the check was lost');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('check failed', $e->getMessage());
+        }
+
+        $handle = fopen($this->lockFile(), 'c');
+        $this->assertNotFalse($handle, 'cannot open the lock file');
+        try {
+            $this->assertTrue(flock($handle, LOCK_EX | LOCK_NB), 'the lock is free');
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Start a PHP process that runs the given code with a FileStorage for the
+     * test directory in $storage
+     *
+     * @param string       $code PHP code, without an opening tag
+     * @param list<string> $php  options for the PHP binary, before the script
+     *
+     * @return array{resource, array<int, resource>, string} the process, the pipe of its
+     *                                                       output and the file of its errors
+     */
+    private function startPhp(string $code, array $php = []): array
+    {
+        $root = dirname(__DIR__, 3);
+        $child = $this->storageRoot . '/child-' . bin2hex(random_bytes(4));
+        $script = $child . '.php';
+        file_put_contents($script, "<?php\n"
+            . 'require ' . var_export($root . '/src/Key/StorageInterface.php', true) . ";\n"
+            . 'require ' . var_export($root . '/src/Key/FileStorage.php', true) . ";\n"
+            . '$storage = new \Xmf\Key\FileStorage(' . var_export($this->storageDir, true) . ", 'fubar');\n"
+            . $code);
+        $process = proc_open(
+            array_merge([PHP_BINARY], $php, [$script]),
+            // Errors go to a file: a pipe nobody reads until the end could fill and stop the child.
+            [1 => ['pipe', 'w'], 2 => ['file', $child . '.err', 'w']],
+            $pipes
+        );
+        $this->assertIsResource($process, 'cannot start PHP');
+
+        return [$process, $pipes, $child . '.err'];
+    }
+
+    /**
+     * Wait for a process that startPhp() started and decode its last line as JSON
+     *
+     * @param array{resource, array<int, resource>, string} $child
+     *
+     * @return mixed
+     */
+    private function finishPhp(array $child)
+    {
+        [$process, $pipes, $errors] = $child;
+        // A child stuck in flock() fails the test instead of hanging the run.
+        $deadline = microtime(true) + 60;
+        while (proc_get_status($process)['running']) {
+            if (microtime(true) > $deadline) {
+                proc_terminate($process);
+                fclose($pipes[1]);
+                proc_close($process);
+                $this->fail('the child did not finish within 60 seconds');
+            }
+            usleep(10000);
+        }
+        $out = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+        $err = (string) file_get_contents($errors);
+        $lines = explode("\n", trim((string) $out));
+
+        $this->assertNotSame('', trim((string) $out), 'the child gave no result: ' . $err);
+
+        return json_decode(end($lines), true);
+    }
+
+    /**
+     * A request that waits for the lock while another replaces the key finds
+     * the replacement once it holds the lock, and keeps it.
+     */
+    public function testAReplacementThatWaitedForTheLockKeepsTheKeyStoredMeanwhile()
+    {
+        file_put_contents($this->keyFile(), '');
+        $lock = fopen($this->lockFile(), 'c');
+        $this->assertNotFalse($lock, 'cannot open the lock file');
+        $this->assertTrue(flock($lock, LOCK_EX));
+        try {
+            $child = $this->startPhp('echo "ready\n";' . "\n"
+                . 'echo json_encode($storage->replaceIfDamaged(' . var_export($this->testKey, true) . ", 'child'));\n");
+            $this->assertSame("ready\n", fgets($child[1][1]));
+            // Time for the child to reach the lock; without it, the child would replace the key now.
+            usleep(500000);
+            $this->assertTrue($this->object->save($this->testKey, 'parent'));
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+
+        $this->assertFalse($this->finishPhp($child), 'the child replaced the key stored meanwhile');
+        $this->assertSame('parent', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * Several requests that find the same damaged key at once replace it
+     * once, and all of them then read the one key that was stored.
+     */
+    public function testConcurrentReplacementsStoreOneKey()
+    {
+        file_put_contents($this->keyFile(), '');
+        $go = $this->storageRoot . '/go';
+        $children = [];
+        for ($i = 0; $i < 6; ++$i) {
+            $children[] = $this->startPhp('echo "ready\n";' . "\n"
+                . '$until = microtime(true) + 30;' . "\n"
+                . 'while (!file_exists(' . var_export($go, true) . ")) { if (microtime(true) > \$until) { exit(1); } usleep(1000); }\n"
+                . '$replaced = $storage->replaceIfDamaged(' . var_export($this->testKey, true) . ", 'key-$i');\n"
+                . 'echo json_encode([$replaced, $storage->fetch(' . var_export($this->testKey, true) . ")]);\n");
+        }
+        // All of them wait at the gate before it opens, so they set out together. The
+        // gate opens also when one never gets there, so the others do not wait for it.
+        try {
+            foreach ($children as $child) {
+                $this->assertSame("ready\n", fgets($child[1][1]));
+            }
+        } finally {
+            touch($go);
+        }
+        $results = [];
+        foreach ($children as $child) {
+            $results[] = $this->finishPhp($child);
+        }
+
+        $winners = array_keys(array_filter(array_column($results, 0)));
+        $this->assertCount(1, $winners, 'exactly one request replaced the key');
+        $key = 'key-' . $winners[0];
+        $this->assertSame(array_fill(0, 6, $key), array_column($results, 1), 'every request reads the key that was stored');
+        $this->assertSame($key, $this->object->fetch($this->testKey));
+        $this->assertSame($this->keyAndLockFiles(), $this->storedFiles(), 'no temporary file is left');
+    }
+
+    /**
+     * Runs the storage in a PHP process with OPcache on and timestamp
+     * validation off, where a cached copy of a key file is served until it is
+     * dropped. The control proves the child reaches OPcache: a file changed
+     * behind the storage's back is still served from the cache.
+     */
+    /**
+     * Options for a PHP process with OPcache on and serving cached files without looking at them again
+     *
+     * @return list<string>
+     */
+    private function opcacheOptions(): array
+    {
+        if (!extension_loaded('Zend OPcache')) {
+            $this->markTestSkipped('OPcache is not loaded in this PHP build.');
+        }
+        $php = ['-n', '-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0',
+            '-d', 'opcache.enable_file_override=1'];
+        // PHP 8.5 builds OPcache in; before that it is a Zend extension to load.
+        if (PHP_VERSION_ID < 80500) {
+            array_push($php, '-d', 'extension_dir=' . ini_get('extension_dir'), '-d', 'zend_extension=opcache');
+        }
+
+        return $php;
+    }
+
+    public function testNoStaleOpcacheCopyOfAKeyFileIsServed()
+    {
+        $php = $this->opcacheOptions();
+        $child = $this->startPhp(<<<'PHP'
+            $plant = static function (string $name, string $contents) use ($storage): string {
+                $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
+                file_put_contents($file, $contents);
+                touch($file, time() - 60); // older than opcache.file_update_protection, so it is cached
+                return $file;
+            };
+            $result = [];
+            // control: a file changed behind the storage's back is served from the cache
+            $file = $plant('control', '<?php return "old-key";');
+            $first = include $file;
+            file_put_contents($file, '<?php return "new-key";');
+            $result['control'] = [$first, include $file];
+            // a key replaced through the storage is read back, not the cached old one
+            $file = $plant('save', '<?php return "old-key";');
+            $storage->fetch('save');
+            $cached = opcache_is_script_cached($file);
+            $storage->save('save', 'new-key');
+            $result['save'] = [$cached, $storage->fetch('save')];
+            // a cached damaged copy is not taken for the file on disk, which was repaired meanwhile
+            $file = $plant('damaged', '');
+            $storage->fetch('damaged');
+            $cached = opcache_is_script_cached($file);
+            file_put_contents($file, '<?php return "repaired-key";');
+            $result['damaged'] = [$cached, $storage->fetch('damaged')];
+            // the replacement checks the file on disk, not a cached copy of the key it replaced
+            $file = $plant('replace', '<?php return "not-hex";');
+            $storage->fetch('replace');
+            file_put_contents($file, '<?php return "' . str_repeat('ab', 32) . '";');
+            $replaced = $storage->replaceIfDamaged('replace', 'new-key', static fn (string $key): bool => 1 === preg_match('/^[0-9a-f]{64,}$/D', $key));
+            $result['replace'] = [$replaced, $storage->fetch('replace')];
+            // a damaged key that OPcache holds no copy of is replaced
+            $plant('uncached', '');
+            $result['uncached'] = [$storage->replaceIfDamaged('uncached', 'new-key'), $storage->fetch('uncached')];
+            // a link to no file gives OPcache nothing to drop, and the key is created where it points
+            $link = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, 'dangling');
+            $target = dirname($link, 2) . '/dangling-target.php';
+            if (function_exists('symlink') && @symlink($target, $link)) {
+                $result['dangling'] = [$storage->replaceIfDamaged('dangling', 'new-key'), $storage->fetch('dangling')];
+                unlink($link);
+                @unlink($target);
+            } else {
+                $result['dangling'] = 'no symbolic links here';
+            }
+            // a deleted key is gone, so a new one can be created
+            $plant('delete', '<?php return "old-key";');
+            $storage->fetch('delete');
+            $storage->delete('delete');
+            $result['delete'] = $storage->exists('delete');
+            echo json_encode($result);
+            PHP, $php);
+        $result = $this->finishPhp($child);
+        if ('no symbolic links here' !== ($result['dangling'] ?? null)) {
+            $this->assertSame([true, 'new-key'], $result['dangling'], 'a dangling link');
+        }
+        unset($result['dangling']);
+
+        $this->assertSame([
+            'control'  => ['old-key', 'old-key'],
+            'save'     => [true, 'new-key'],
+            'damaged'  => [true, 'repaired-key'],
+            'replace'  => [false, str_repeat('ab', 32)],
+            'uncached' => [true, 'new-key'],
+            'delete'   => false,
+        ], $result);
+
+        // Where OPcache cannot be made to drop a cached damaged copy, a key that another
+        // request has written meanwhile is kept, and a file still damaged is replaced.
+        $refusals = [
+            'opcache.restrict_api'          => ['-d', 'opcache.restrict_api=' . $this->storageRoot . '/nowhere'],
+            'opcache_invalidate() disabled' => ['-d', 'disable_functions=opcache_invalidate'],
+        ];
+        foreach ($refusals as $case => $refusal) {
+            $child = $this->startPhp(<<<'PHP'
+                $warnings = [];
+                set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+                    $warnings[] = $message;
+                    return true;
+                });
+                $result = [];
+                foreach (['written' => true, 'broken' => false] as $name => $rewrite) {
+                    $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
+                    $other = new \Xmf\Key\FileStorage(dirname($file), 'fubar');
+                    file_put_contents($file, '');
+                    touch($file, time() - 60);
+                    $storage->fetch($name);
+                    if ($rewrite) {
+                        unlink($file);
+                        $other->saveIfAbsent($name, 'their-key');
+                    }
+                    // what OPcache serves now: the damaged copy, also of a file written since
+                    $cached = include $file;
+                    $replaced = $storage->replaceIfDamaged($name, 'new-key');
+                    // read from the file itself: OPcache still serves its damaged copy
+                    preg_match("/return '([^']*)';/", (string) file_get_contents($file), $key);
+                    $result[$name] = [$cached, $replaced, $key[1] ?? null];
+                }
+                echo json_encode([$result, $warnings]);
+                PHP, array_merge($php, $refusal));
+            [$result, $warnings] = $this->finishPhp($child);
+
+            $this->assertSame([
+                'written' => [1, false, 'their-key'],
+                'broken'  => [1, true, 'new-key'],
+            ], $result, $case);
+            $this->assertSame([], $warnings, $case);
+        }
+    }
+
+    /**
+     * Run code in a PHP process where OPcache serves a damaged copy of the test
+     * key file and cannot be made to drop it
+     *
+     * The code finds the key name in $name and the key file in $file, and
+     * echoes its result as JSON.
+     *
+     * @param string $code PHP code, without an opening tag
+     *
+     * @return mixed what the code echoed
+     */
+    private function runWhileOpcacheServesADamagedCopy(string $code)
+    {
+        $php = array_merge($this->opcacheOptions(), ['-d', 'opcache.restrict_api=' . $this->storageRoot . '/nowhere']);
+
+        return $this->finishPhp($this->startPhp('$name = ' . var_export($this->testKey, true) . ";\n" . <<<'PHP'
+            $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
+            file_put_contents($file, '');
+            touch($file, time() - 60); // older than opcache.file_update_protection, so it is cached
+            $storage->fetch($name);
+            PHP . "\n" . $code, $php));
+    }
+
+    /**
+     * A storage that extends this one and decodes keys in its own fetch() has
+     * its key file judged by that fetch(): a file in the form save() writes
+     * whose key it cannot decode is replaced.
+     */
+    public function testAKeyThatTheFetchOfAStorageThatExtendsThisOneRefusesIsReplaced()
+    {
+        $storage = new class ($this->storageDir, 'fubar') extends FileStorage {
+            public function save($name, $data)
+            {
+                return parent::save($name, base64_encode($data));
+            }
+
+            public function fetch($name)
+            {
+                $data = parent::fetch($name);
+
+                return false === $data ? false : base64_decode($data, true);
+            }
+        };
+        $this->assertTrue($this->object->save($this->testKey, 'not base64!'));
+
+        $this->assertTrue($storage->replaceIfDamaged($this->testKey, 'new'));
+        $this->assertSame('new', $storage->fetch($this->testKey));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function keysAsSaveWritesThem(): array
+    {
+        return [
+            'backslash and quote' => ["it's a \\ key \\'"],
+            'NUL byte'            => ["a\0b\0"],
+            'quote and NUL'       => ["' . \"\\0\" . '\0"],
+            'long key'            => [str_repeat('ab', 40000)],
+        ];
+    }
+
+    /**
+     * The file itself decides when the copy fetch() reads is damaged: a key in
+     * the form save() writes is kept.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('keysAsSaveWritesThem')]
+    public function testAKeyWrittenAsSaveWritesItIsKeptWhenOnlyAStaleCopyIsDamaged(string $key)
+    {
+        $result = $this->runWhileOpcacheServesADamagedCopy('$key = ' . var_export($key, true) . ";\n" . <<<'PHP'
+            $storage->save($name, $key);
+            $before = file_get_contents($file);
+            $result = ['served' => include $file];
+            $result['kept'] = $storage->replaceIfDamaged($name, 'new');
+            // The caller's check sees the key itself, unescaped, and still decides.
+            $result['kept, as the check takes it'] = $storage->replaceIfDamaged($name, 'new', static fn (string $read): bool => $read === $key);
+            $result['unchanged'] = $before === file_get_contents($file);
+            $result['replaced, as the check refuses it'] = $storage->replaceIfDamaged($name, 'new', static fn (): bool => false);
+            echo json_encode($result);
+            PHP);
+
+        $this->assertSame([
+            'served'                            => 1,
+            'kept'                              => false,
+            'kept, as the check takes it'       => false,
+            'unchanged'                         => true,
+            'replaced, as the check refuses it' => true,
+        ], $result);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function filesNotInTheFormSaveWrites(): array
+    {
+        return [
+            'written by hand'      => ["<?php\nreturn 'key';\n"],
+            'quote not escaped'    => ["<?php\n//**Warning** modifying this file will break things!\nreturn 'a'b';\n"],
+            'trailing text'        => ["<?php\n//**Warning** modifying this file will break things!\nreturn 'key';\n// more\n"],
+            'empty key'            => ["<?php\n//**Warning** modifying this file will break things!\nreturn '';\n"],
+            'cut off'              => ["<?php\n//**Warning** modifying this file will break things!\nreturn 'key"],
+        ];
+    }
+
+    /**
+     * Only the form save() writes is read from the file itself; any other file
+     * is judged by what fetch() reads.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filesNotInTheFormSaveWrites')]
+    public function testAFileNotInTheFormSaveWritesIsJudgedByFetchAlone(string $contents)
+    {
+        $result = $this->runWhileOpcacheServesADamagedCopy('$contents = ' . var_export($contents, true) . ";\n" . <<<'PHP'
+            file_put_contents($file, $contents);
+            echo json_encode([include $file, $storage->replaceIfDamaged($name, 'new')]);
+            PHP);
+
+        $this->assertSame([1, true], $result);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
     }
 }
