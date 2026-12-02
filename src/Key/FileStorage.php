@@ -202,7 +202,9 @@ class FileStorage implements StorageInterface
      *
      * Requests that check a key in different ways each keep only a key their
      * own check accepts. $isIntact runs while the lock is held, so it must
-     * not replace the same key itself: it would wait for its own lock.
+     * not call replaceIfDamaged() itself: for the same key it would wait for
+     * its own lock, and for another key it could wait for a request that in
+     * turn waits for this one.
      *
      * The damaged key is replaced through save(), which writes a key file that
      * is there in place: it keeps its owner, group and access mode, and a
@@ -223,14 +225,15 @@ class FileStorage implements StorageInterface
      * replaced it. The copy is dropped first; where OPcache cannot drop it
      * (opcache.restrict_api, opcache_invalidate() disabled, a file cache
      * only), a file on disk that holds a key in the form save() writes, and
-     * that $isIntact accepts, is kept although the copy is damaged.
+     * that $isIntact accepts, is kept although the copy is damaged. A storage
+     * that extends this one with a fetch() of its own is judged by its fetch()
+     * alone, since its file need not hold the key as fetch() returns it.
      *
-     * @param string                         $name     key name
-     * @param string                         $data     the new key data, serialized to string if required
-     * @param (callable(string): mixed)|null $isIntact tells a stored key that is intact
-     *                                                 from a damaged one by returning true;
-     *                                                 null takes any key fetch() returns
-     *                                                 as intact
+     * @param string        $name     key name
+     * @param string        $data     the new key data, serialized to string if required
+     * @param callable|null $isIntact called with a stored key, tells an intact key from
+     *                                a damaged one by returning true; null takes any
+     *                                key fetch() returns as intact
      *
      * @return boolean true if this call stored the new key, false if the stored
      *                 key is intact or the new key could not be written
@@ -260,8 +263,10 @@ class FileStorage implements StorageInterface
                 return false;
             }
             // The copy may have stayed: the file itself decides. Only a key in the form
-            // save() writes is read this way, so this can keep a key, never replace one.
-            if ($intact($this->writtenKey($file))) {
+            // save() writes is read this way, so this can keep a key, never replace one,
+            // and only while fetch() reads the file as this class does: the file of a
+            // storage that decodes or checks keys in its own fetch() is not its key.
+            if ($this->ownMethod('fetch') && $intact($this->writtenKey($file))) {
                 return false;
             }
             if (!$this->isFile($file)) {
@@ -320,12 +325,23 @@ class FileStorage implements StorageInterface
      */
     private function storeIfAbsent($name, string $data): bool
     {
-        $own = static fn (string $method): bool => self::class === (new \ReflectionMethod(static::class, $method))->class;
-        if ($own('save') || !$own('saveIfAbsent')) {
+        if ($this->ownMethod('save') || !$this->ownMethod('saveIfAbsent')) {
             return $this->saveIfAbsent($name, $data);
         }
 
         return $this->save($name, $data);
+    }
+
+    /**
+     * Whether a method is this class's own, not one that a storage extending it overrides
+     *
+     * @param string $method the method name
+     *
+     * @return bool
+     */
+    private function ownMethod(string $method): bool
+    {
+        return self::class === (new \ReflectionMethod(static::class, $method))->class;
     }
 
     /**
@@ -356,7 +372,7 @@ class FileStorage implements StorageInterface
         $lockFile = substr($file, 0, -strlen('.php')) . '.lock';
 
         // A function named in disable_functions does not exist, and calling it throws.
-        if (!function_exists('flock')) {
+        if (!function_exists('flock') || !function_exists('fopen')) {
             return null;
         }
 

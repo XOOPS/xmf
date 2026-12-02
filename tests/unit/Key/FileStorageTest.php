@@ -51,7 +51,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             @unlink($this->storageDir . '/' . $file);
         }
         // What the tests that run child processes put beside the storage directory.
-        foreach (array_merge(glob($this->storageRoot . '/child-*.php') ?: [], [$this->storageRoot . '/go']) as $file) {
+        foreach (array_merge(glob($this->storageRoot . '/child-*') ?: [], [$this->storageRoot . '/go']) as $file) {
             @unlink($file);
         }
         @rmdir($this->storageDir);
@@ -552,8 +552,9 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
      * no key must not overwrite one that create() stores meanwhile: here
      * create() stores its key the moment the replacement reads the key file.
      * A replacement that looks for the file before it reads never reads a
-     * missing one, so then the other request stores nothing and the
-     * replacement's key stands; one that read first would overwrite the key.
+     * missing one, so the other request stores nothing and the replacement's
+     * key stands; one that read first would have the other request store its
+     * key and then overwrite it.
      */
     public function testAKeyStoredWhileTheReplacementLooksIsKept()
     {
@@ -581,10 +582,9 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
 
         $replaced = $storage->replaceIfDamaged($this->testKey, 'new');
 
-        if ($storage->published) {
-            $this->assertFalse($replaced, 'the replacement overwrote the key stored meanwhile');
-        }
-        $this->assertSame($replaced ? 'new' : 'theirs', $this->object->fetch($this->testKey));
+        $this->assertFalse($storage->published, 'the replacement read a key file it had not found');
+        $this->assertTrue($replaced);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
     }
 
     /**
@@ -748,12 +748,14 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
      * @param string       $code PHP code, without an opening tag
      * @param list<string> $php  options for the PHP binary, before the script
      *
-     * @return array{resource, array<int, resource>} the process and its pipes
+     * @return array{resource, array<int, resource>, string} the process, the pipe of its
+     *                                                       output and the file of its errors
      */
     private function startPhp(string $code, array $php = []): array
     {
         $root = dirname(__DIR__, 3);
-        $script = $this->storageRoot . '/child-' . bin2hex(random_bytes(4)) . '.php';
+        $child = $this->storageRoot . '/child-' . bin2hex(random_bytes(4));
+        $script = $child . '.php';
         file_put_contents($script, "<?php\n"
             . 'require ' . var_export($root . '/src/Key/StorageInterface.php', true) . ";\n"
             . 'require ' . var_export($root . '/src/Key/FileStorage.php', true) . ";\n"
@@ -761,29 +763,40 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             . $code);
         $process = proc_open(
             array_merge([PHP_BINARY], $php, [$script]),
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            // Errors go to a file: a pipe nobody reads until the end could fill and stop the child.
+            [1 => ['pipe', 'w'], 2 => ['file', $child . '.err', 'w']],
             $pipes
         );
         $this->assertIsResource($process, 'cannot start PHP');
 
-        return [$process, $pipes];
+        return [$process, $pipes, $child . '.err'];
     }
 
     /**
      * Wait for a process that startPhp() started and decode its last line as JSON
      *
-     * @param array{resource, array<int, resource>} $child
+     * @param array{resource, array<int, resource>, string} $child
      *
      * @return mixed
      */
     private function finishPhp(array $child)
     {
-        [$process, $pipes] = $child;
+        [$process, $pipes, $errors] = $child;
+        // A child stuck in flock() fails the test instead of hanging the run.
+        $deadline = microtime(true) + 60;
+        while (proc_get_status($process)['running']) {
+            if (microtime(true) > $deadline) {
+                proc_terminate($process);
+                fclose($pipes[1]);
+                proc_close($process);
+                $this->fail('the child did not finish within 60 seconds');
+            }
+            usleep(10000);
+        }
         $out = stream_get_contents($pipes[1]);
-        $err = stream_get_contents($pipes[2]);
         fclose($pipes[1]);
-        fclose($pipes[2]);
         proc_close($process);
+        $err = (string) file_get_contents($errors);
         $lines = explode("\n", trim((string) $out));
 
         $this->assertNotSame('', trim((string) $out), 'the child gave no result: ' . $err);
@@ -861,7 +874,12 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
      * dropped. The control proves the child reaches OPcache: a file changed
      * behind the storage's back is still served from the cache.
      */
-    public function testNoStaleOpcacheCopyOfAKeyFileIsServed()
+    /**
+     * Options for a PHP process with OPcache on and serving cached files without looking at them again
+     *
+     * @return list<string>
+     */
+    private function opcacheOptions(): array
     {
         if (!extension_loaded('Zend OPcache')) {
             $this->markTestSkipped('OPcache is not loaded in this PHP build.');
@@ -872,6 +890,13 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         if (PHP_VERSION_ID < 80500) {
             array_push($php, '-d', 'extension_dir=' . ini_get('extension_dir'), '-d', 'zend_extension=opcache');
         }
+
+        return $php;
+    }
+
+    public function testNoStaleOpcacheCopyOfAKeyFileIsServed()
+    {
+        $php = $this->opcacheOptions();
         $child = $this->startPhp(<<<'PHP'
             $plant = static function (string $name, string $contents) use ($storage): string {
                 $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
@@ -982,17 +1007,52 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * A storage whose fetch() finds no key, as when OPcache serves a damaged copy
-     * of a file that has been replaced since
+     * Run code in a PHP process where OPcache serves a damaged copy of the test
+     * key file and cannot be made to drop it
+     *
+     * The code finds the key name in $name and the key file in $file, and
+     * echoes its result as JSON.
+     *
+     * @param string $code PHP code, without an opening tag
+     *
+     * @return mixed what the code echoed
      */
-    private function storageThatReadsAStaleCopy(): FileStorage
+    private function runWhileOpcacheServesADamagedCopy(string $code)
     {
-        return new class ($this->storageDir, 'fubar') extends FileStorage {
+        $php = array_merge($this->opcacheOptions(), ['-d', 'opcache.restrict_api=' . $this->storageRoot . '/nowhere']);
+
+        return $this->finishPhp($this->startPhp('$name = ' . var_export($this->testKey, true) . ";\n" . <<<'PHP'
+            $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
+            file_put_contents($file, '');
+            touch($file, time() - 60); // older than opcache.file_update_protection, so it is cached
+            $storage->fetch($name);
+            PHP . "\n" . $code, $php));
+    }
+
+    /**
+     * A storage that extends this one and decodes keys in its own fetch() has
+     * its key file judged by that fetch(): a file in the form save() writes
+     * whose key it cannot decode is replaced.
+     */
+    public function testAKeyThatTheFetchOfAStorageThatExtendsThisOneRefusesIsReplaced()
+    {
+        $storage = new class ($this->storageDir, 'fubar') extends FileStorage {
+            public function save($name, $data)
+            {
+                return parent::save($name, base64_encode($data));
+            }
+
             public function fetch($name)
             {
-                return false;
+                $data = parent::fetch($name);
+
+                return false === $data ? false : base64_decode($data, true);
             }
         };
+        $this->assertTrue($this->object->save($this->testKey, 'not base64!'));
+
+        $this->assertTrue($storage->replaceIfDamaged($this->testKey, 'new'));
+        $this->assertSame('new', $storage->fetch($this->testKey));
     }
 
     /**
@@ -1015,15 +1075,26 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('keysAsSaveWritesThem')]
     public function testAKeyWrittenAsSaveWritesItIsKeptWhenOnlyAStaleCopyIsDamaged(string $key)
     {
-        $this->assertTrue($this->object->save($this->testKey, $key));
-        $before = file_get_contents($this->keyFile());
+        $result = $this->runWhileOpcacheServesADamagedCopy('$key = ' . var_export($key, true) . ";\n" . <<<'PHP'
+            $storage->save($name, $key);
+            $before = file_get_contents($file);
+            $result = ['served' => include $file];
+            $result['kept'] = $storage->replaceIfDamaged($name, 'new');
+            // The caller's check sees the key itself, unescaped, and still decides.
+            $result['kept, as the check takes it'] = $storage->replaceIfDamaged($name, 'new', static fn (string $read): bool => $read === $key);
+            $result['unchanged'] = $before === file_get_contents($file);
+            $result['replaced, as the check refuses it'] = $storage->replaceIfDamaged($name, 'new', static fn (): bool => false);
+            echo json_encode($result);
+            PHP);
 
-        $this->assertFalse($this->storageThatReadsAStaleCopy()->replaceIfDamaged($this->testKey, 'new'));
-        $this->assertSame($before, file_get_contents($this->keyFile()));
-        $this->assertSame($key, $this->object->fetch($this->testKey));
-        // The caller's check sees the key itself, unescaped, and still decides.
-        $this->assertFalse($this->storageThatReadsAStaleCopy()->replaceIfDamaged($this->testKey, 'new', static fn (string $read): bool => $read === $key));
-        $this->assertTrue($this->storageThatReadsAStaleCopy()->replaceIfDamaged($this->testKey, 'new', static fn (): bool => false));
+        $this->assertSame([
+            'served'                            => 1,
+            'kept'                              => false,
+            'kept, as the check takes it'       => false,
+            'unchanged'                         => true,
+            'replaced, as the check refuses it' => true,
+        ], $result);
+        $this->assertSame('new', $this->object->fetch($this->testKey));
     }
 
     /**
@@ -1047,9 +1118,12 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('filesNotInTheFormSaveWrites')]
     public function testAFileNotInTheFormSaveWritesIsJudgedByFetchAlone(string $contents)
     {
-        file_put_contents($this->keyFile(), $contents);
+        $result = $this->runWhileOpcacheServesADamagedCopy('$contents = ' . var_export($contents, true) . ";\n" . <<<'PHP'
+            file_put_contents($file, $contents);
+            echo json_encode([include $file, $storage->replaceIfDamaged($name, 'new')]);
+            PHP);
 
-        $this->assertTrue($this->storageThatReadsAStaleCopy()->replaceIfDamaged($this->testKey, 'new'));
+        $this->assertSame([1, true], $result);
         $this->assertSame('new', $this->object->fetch($this->testKey));
     }
 }
