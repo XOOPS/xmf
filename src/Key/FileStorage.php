@@ -225,9 +225,14 @@ class FileStorage implements StorageInterface
      * replaced it. The copy is dropped first; where OPcache cannot drop it
      * (opcache.restrict_api, opcache_invalidate() disabled, a file cache
      * only), a file on disk that holds a key in the form save() writes, and
-     * that $isIntact accepts, is kept although the copy is damaged. A storage
-     * that extends this one with a fetch() of its own is judged by its fetch()
-     * alone, since its file need not hold the key as fetch() returns it.
+     * that $isIntact accepts, is kept although the copy is damaged. The file
+     * is read only when fetch() refuses the key or $isIntact rejects it: a
+     * copy that $isIntact accepts is kept without looking at the file, which
+     * another request may have replaced with a key this check would reject.
+     * While OPcache serves the copy, replacing the file would not change the
+     * key that reads get. A storage that extends this one with a fetch() of
+     * its own is judged by its fetch() alone, since its file need not hold the
+     * key as fetch() returns it.
      *
      * @param string        $name     key name
      * @param string        $data     the new key data, serialized to string if required
@@ -609,7 +614,8 @@ class FileStorage implements StorageInterface
      * A key file holds a string that is not empty. A file that gives anything
      * else is no key: an empty file, which an interrupted write can leave
      * behind, is included as int 1, and that must not be read as the key "1". A
-     * file cut off inside the key does not parse. When such a read came from a
+     * file cut off inside the key does not parse, and a file whose code throws
+     * an Error as it runs gives no key either. When such a read came from a
      * copy that OPcache holds, the copy is dropped and the file read once more,
      * since the file itself can have been repaired meanwhile.
      *
@@ -647,7 +653,11 @@ class FileStorage implements StorageInterface
         ob_start();
         try {
             $data = include $file; // NOSONAR include_once would give true, not the key, on a second fetch
-        } catch (\ParseError $e) {
+        } catch (\Error) {
+            // ParseError included: a file cut off inside the key does not parse, and
+            // one damaged so that it names a constant or function that does not exist
+            // throws as it runs. A warning that a host's error handler turns into an
+            // exception is not caught, as before.
             return false;
         } finally {
             // A buffer the file opened that cannot be removed stops the loop.

@@ -194,6 +194,8 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             'returns an array'                  => ["<?php\nreturn array('key');\n"],
             'returns an empty string'           => ["<?php\nreturn '';\n"],
             'cut off inside the key'            => ["<?php\nreturn 'abc"],
+            'lost the quote before the key'     => ["<?php\nreturn abc';\n"],
+            'throws an error'                   => ["<?php\nreturn xmf_no_such_constant;\n"],
         ];
     }
 
@@ -208,6 +210,25 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         file_put_contents($this->keyFile(), $contents);
 
         $this->assertFalse($this->object->fetch($this->testKey));
+    }
+
+    /**
+     * fetch() refuses a file whose code throws an Error, but a warning that
+     * the site's error handler turns into an exception still reaches the caller.
+     */
+    public function testFetchLetsAnExceptionFromTheErrorHandlerThrough()
+    {
+        set_error_handler(static function (int $level, string $message): bool {
+            throw new \ErrorException($message, 0, $level);
+        });
+        try {
+            $this->object->fetch($this->testKey);
+            $this->fail('the warning for the missing key file did not reach the error handler');
+        } catch (\ErrorException $e) {
+            $this->assertSame(E_WARNING, $e->getSeverity());
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public function testSaveIfAbsentStoresAKeyWhenThereIsNone()
@@ -518,6 +539,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             'empty file'          => [''],
             'file without a key'  => ["<?php\n"],
             'key cut off'         => ["<?php\nreturn 'abc"],
+            'throws an error'     => ["<?php\nreturn xmf_no_such_constant;\n"],
             'no opening tag'      => ['the key'],
         ];
     }
