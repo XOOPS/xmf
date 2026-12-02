@@ -289,6 +289,7 @@ class FileStorage implements StorageInterface
      */
     private function writtenKey(string $file): ?string
     {
+        /** @var string|false $contents */
         $contents = $this->quietly(static fn () => file_get_contents($file));
         // What save() writes around the key: the text of a file whose key is empty, split at ''.
         [$open, $close] = explode("''", $this->contents(''), 2);
@@ -376,7 +377,8 @@ class FileStorage implements StorageInterface
             return null;
         }
 
-        return $this->quietly(static function () use ($lockFile) {
+        /** @var resource|null $lock */
+        $lock = $this->quietly(static function () use ($lockFile) {
             $handle = fopen($lockFile, 'c');
             if (false === $handle) {
                 return null;
@@ -389,6 +391,8 @@ class FileStorage implements StorageInterface
 
             return $handle;
         });
+
+        return $lock;
     }
 
     /**
