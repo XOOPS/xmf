@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.4-RC6] - 2026-12-02
+
 ### Bug Fixes
 * `Key\FileStorage` drops the copy of a key file that OPcache holds when it writes or deletes the file, where PHP lets it (not under an `opcache.restrict_api` that excludes the site, or with `opcache_invalidate()` disabled), so a replaced or deleted key is no longer served from the cache where timestamp validation is off (`opcache.validate_timestamps=0`). `fetch()` that gets no key from a cached copy drops it and reads the file once more. With `opcache.enable_file_override`, `exists()` no longer reports a deleted key as still there
 * `Key\FileStorage::fetch()` prints nothing: a key file that lost its opening PHP tag printed the key into the page. It returns `false` for such a file, as before
