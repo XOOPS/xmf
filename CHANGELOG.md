@@ -195,7 +195,6 @@
 ### Changed
 * Wrapped YAML files now use `<?php __halt_compiler(); ?>` instead of `<?php /* */ ?>` format; `loadWrapped()` reads both old and new formats transparently
 * Replace `header('HTTP/1.0 404 Not Found')` with `http_response_code(404); exit;` in all directory index guards
-* Fix duplicate `tools:` key in `.coderabbit.yaml` causing parse failure
 
 ## [1.3.0-beta1] - 2026-02-22
 
@@ -231,7 +230,6 @@
 * Add Qodana static analysis workflow (`qodana.yml`) pinned to `jetbrains/qodana-php:2025.2`
 * Add Dependabot configuration for Composer and GitHub Actions updates
 * Add Renovate configuration with auto-merge for patch updates and stability windows
-* Add CodeRabbit AI code review configuration (`.coderabbit.yaml`)
 * Add Codecov coverage upload to CI workflow
 * Skip PHPStan on PHP 7.4/8.0 (baseline uses PHPStan 2.x format, incompatible with PHPStan 1.x)
 * Fix PHP version comparison in CI from lexicographic `>= '8.1'` to explicit `!= '7.4' && != '8.0'`
@@ -327,7 +325,6 @@
 * Add `composer baseline` script with backup/restore safety for PHPStan baseline regeneration
 * Update `.gitignore` to exclude `build/` directory (coverage output)
 * Update `.gitattributes` with export-ignore for PHPStan, PHPUnit, and stub files
-* Add GitHub Copilot custom instructions (`.github/copilot-instructions.md`) and reusable XOOPS template
 
 ### Tests
 * Add unit tests for `Request::setVar()` ENV and SERVER branches
