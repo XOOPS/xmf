@@ -17,6 +17,7 @@
 * `Module\Helper\GenericHelper` takes `$xoopsModuleConfig` as the current module's options only when it is an array, and reads them from the database otherwise: core leaves it unset for a module without options of its own, such as the system module, and the helper took that as the options. A module that does not exist has no options, so `getConfig()` returns the default; it ended the request with an error
 * `Yaml::read()` returns `false` for a file name that is not a non-empty string; an array or an object made it end the request with a `TypeError`
 * `Highlighter::apply()` never highlights inside a character reference or across its edge: searching `a &amp; b` for `amp` gave `a &<mark>amp</mark>; b`, a broken entity
+* `Language::load()` loads a file only where it, or the folder it would be in, really exists inside the selected language folder: a path with a parent segment or a stream marker is refused and a link that leads to no file is not followed. The released loader checked a resolved file against the site root only
 
 ### Changed
 * XMF requires `ext-mbstring` in `composer.json`, which `Highlighter::applyPlainText()` uses: PHP's `mbstring` extension, or a package that provides it, such as `symfony/polyfill-mbstring`. Composer no longer installs XMF where neither is present
@@ -26,6 +27,8 @@
 * `Key\FileStorage::saveIfAbsent()` without hard links moves the new key file into place only while it holds the key's lock, and only if no key file has appeared meanwhile; with neither hard links nor a lock it stores nothing and returns `false`. Before, the last of several concurrent requests won there
 * `Key\FileStorage::save()` on Windows tries the rename up to five times with short pauses when another process has the key file open; `saveIfAbsent()` never tries a second time, and none of them waits when `rename()` is disabled
 * `I18n\Translator::t()` no longer looks up a label followed by a line feed as a constant name
+* `Language::load()` resolves the requested file and its English fallback with `I18n\Security\PathGuard` under the language folder, and returns `false` for a name, domain or language that is not a string or that would leave that folder; a domain may not hold `..` or a path separator
+* `Language::load()` returns `false` for a name that holds a NUL byte; it threw `\InvalidArgumentException`
 * `Request::get()` with the `METHOD` hash uses `getMethod()`, as `getVar()`, `hasVar()` and `setVar()` do: when `REQUEST_METHOD` is missing or not a string it returns the `$_REQUEST` values without a warning
 * `IPAddress::sameSubnet()` returns `false` for a `null` net mask, which matched every address (IPv4 and IPv6), and for a float mask, also a whole one such as `24.0`, which worked as 24
 

@@ -15,6 +15,7 @@
             <exclude>./tests/unit</exclude>
             <!-- These need the XOOPS core test bootstrap and run in core's library suite -->
             <exclude>./tests/GenericHelperConfigTest.php</exclude>
+            <exclude>./tests/I18n/Security/PathGuardAnchorTest.php</exclude>
             <exclude>./tests/ModuleConfigTest.php</exclude>
         </testsuite>
     </testsuites>
