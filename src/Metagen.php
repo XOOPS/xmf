@@ -95,9 +95,11 @@ class Metagen
     {
         if (class_exists('Xoops', false)) {
             \Xoops::getInstance()->theme()->addMeta('meta', $name, $value);
+        } elseif (isset($GLOBALS['xoTheme']) && is_object($GLOBALS['xoTheme']) && method_exists($GLOBALS['xoTheme'], 'addMeta')) {
+            $GLOBALS['xoTheme']->addMeta('meta', $name, $value);
         } else {
-            global $xoTheme;
-            $xoTheme->addMeta('meta', $name, $value);
+            // No theme object yet: the template variables class/theme.php and the themes read.
+            static::assignTemplateVar('xoops_meta_' . $name, $value);
         }
     }
 
@@ -111,9 +113,8 @@ class Metagen
     {
         if (class_exists('Xoops', false)) {
             \Xoops::getInstance()->tpl()->assign($name, $value);
-        } else {
-            global $xoopsTpl;
-            $xoopsTpl->assign($name, $value);
+        } elseif (isset($GLOBALS['xoopsTpl']) && is_object($GLOBALS['xoopsTpl']) && method_exists($GLOBALS['xoopsTpl'], 'assign')) {
+            $GLOBALS['xoopsTpl']->assign($name, $value);
         }
     }
 
@@ -201,17 +202,19 @@ class Metagen
             ++$i;
         }
         $ret = implode(' ', $newWords);
+        // The marker says text was left out: only after a cut.
+        $cut = count($words) > count($newWords);
         if (function_exists('mb_strlen')) {
             $len = mb_strlen($ret, static::ENCODING);
             $lastPeriod = mb_strrpos($ret, '.', 0, static::ENCODING);
-            $ret .= ($lastPeriod === false) ? static::ELLIPSIS : '';
+            $ret .= ($lastPeriod === false && $cut) ? static::ELLIPSIS : '';
             if ($len > 100 && ($len - $lastPeriod) < 30) {
                 $ret = mb_substr($ret, 0, $lastPeriod + 1, static::ENCODING);
             }
         } else {
             $len = strlen($ret);
             $lastPeriod = strrpos($ret, '.');
-            $ret .= ($lastPeriod === false) ? static::ELLIPSIS : '';
+            $ret .= ($lastPeriod === false && $cut) ? static::ELLIPSIS : '';
             if ($len > 100 && ($len - $lastPeriod) < 30) {
                 $ret = substr($ret, 0, $lastPeriod + 1);
             }
@@ -571,10 +574,11 @@ class Metagen
             '<',
             '>',
             ' ',
-            chr(161),
-            chr(162),
-            chr(163),
-            chr(169)
+            // UTF-8 characters, not the Latin-1 bytes chr(161) etc., which are invalid UTF-8
+            "\u{00A1}",
+            "\u{00A2}",
+            "\u{00A3}",
+            "\u{00A9}"
         );
 
         $text = preg_replace($search, $replace, $document);
