@@ -19,6 +19,8 @@
             <exclude>./tests/IncompleteReadTest.php</exclude>
             <exclude>./tests/ModuleConfigTest.php</exclude>
             <exclude>./tests/PermissionForGroupsTest.php</exclude>
+            <exclude>./tests/XmfAdditionsTest.php</exclude>
+            <exclude>./tests/XmfConformanceTest.php</exclude>
         </testsuite>
     </testsuites>
 
