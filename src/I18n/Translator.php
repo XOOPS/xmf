@@ -39,10 +39,57 @@ final class Translator
      */
     public static function t(string $label): string
     {
-        if (\preg_match('/^_[A-Z][A-Z0-9_]*$/', $label) === 1 && \defined($label)) {
+        if (\preg_match('/^_[A-Z][A-Z0-9_]*\z/', $label) === 1 && \defined($label)) {
             $value = \constant($label);
             return \is_string($value) ? $value : $label;
         }
         return $label;
+    }
+
+    /**
+     * Recover the constant key behind an eagerly evaluated module label.
+     *
+     * XOOPS module manifests traditionally assign constants directly (for
+     * example `_MI_NEWS_NAME`). PHP therefore leaves installers with only
+     * the translated value. Persisting that value makes the database depend
+     * on the administrator's language at install time. This method performs
+     * a deliberately narrow reverse lookup within the module's _MI_ namespace and returns the raw label on ambiguity.
+     *
+     * @param string $label         a constant's name, or the value a manifest assigned
+     * @param string $moduleDirname the module's directory name, which scopes the lookup
+     *
+     * @return string the _MI_ constant of the module that holds $label: the only one, or of
+     *                several the only one whose name ends in _NAME; otherwise $label itself
+     *                (it is already a constant's name, or no constant or no single one holds
+     *                it); never throws
+     */
+    public static function keyFor(string $label, string $moduleDirname): string
+    {
+        if (\preg_match('/^_[A-Z][A-Z0-9_]*\z/', $label) === 1) {
+            return $label;
+        }
+
+        $scope = \strtoupper((string) \preg_replace('/[^A-Za-z0-9]+/', '_', $moduleDirname));
+        if ('' === $scope) {
+            return $label;
+        }
+
+        $groups = \get_defined_constants(true);
+        $constants = \is_array($groups['user'] ?? null) ? $groups['user'] : [];
+        $matches = [];
+        $pattern = '/^_MI_' . \preg_quote($scope, '/') . '_[A-Z0-9_]+\z/';
+
+        foreach ($constants as $key => $value) {
+            if (\is_string($value) && $value === $label && 1 === \preg_match($pattern, (string) $key)) {
+                $matches[] = (string) $key;
+            }
+        }
+
+        if (\count($matches) > 1) {
+            // Prefer a unique *_NAME when several constants share this label.
+            $matches = \array_values(\array_filter($matches, static fn (string $key): bool => \str_ends_with($key, '_NAME')));
+        }
+
+        return 1 === \count($matches) ? $matches[0] : $label;
     }
 }
