@@ -20,6 +20,7 @@
   ],
   "require": {
     "php": "^8.2",
+    "ext-mbstring": "*",
     "firebase/php-jwt": "^7.0",
     "kint-php/kint": "^6.0",
     "symfony/yaml": "^6.0 || ^7.0",

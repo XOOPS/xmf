@@ -32,10 +32,27 @@ class Highlighter
     /** distinct terms highlighted; each one rescans the whole body */
     private const MAX_TERMS = 32;
 
+    /**
+     * Zero-width, for the bytewise matcher: true between two bytes of one valid UTF-8
+     * character (RFC 3629), after its first, second or third byte. A lead byte is never a
+     * continuation byte, so the one in a lookbehind starts the character.
+     */
+    private const INSIDE_A_CHARACTER = '(?-i:'
+        . '(?<=[\xC2-\xDF])(?=[\x80-\xBF])'
+        . '|(?<=\xE0)(?=[\xA0-\xBF][\x80-\xBF])|(?<=[\xE1-\xEC\xEE\xEF])(?=[\x80-\xBF]{2})|(?<=\xED)(?=[\x80-\x9F][\x80-\xBF])'
+        . '|(?<=\xE0[\xA0-\xBF])(?=[\x80-\xBF])|(?<=[\xE1-\xEC\xEE\xEF][\x80-\xBF])(?=[\x80-\xBF])|(?<=\xED[\x80-\x9F])(?=[\x80-\xBF])'
+        . '|(?<=\xF0)(?=[\x90-\xBF][\x80-\xBF]{2})|(?<=[\xF1-\xF3])(?=[\x80-\xBF]{3})|(?<=\xF4)(?=[\x80-\x8F][\x80-\xBF]{2})'
+        . '|(?<=\xF0[\x90-\xBF])(?=[\x80-\xBF]{2})|(?<=[\xF1-\xF3][\x80-\xBF])(?=[\x80-\xBF]{2})|(?<=\xF4[\x80-\x8F])(?=[\x80-\xBF]{2})'
+        . '|(?<=\xF0[\x90-\xBF][\x80-\xBF])(?=[\x80-\xBF])|(?<=[\xF1-\xF3][\x80-\xBF]{2})(?=[\x80-\xBF])|(?<=\xF4[\x80-\x8F][\x80-\xBF])(?=[\x80-\xBF])'
+        . ')';
+
     /** elements whose content a browser does not parse as tags; plaintext never ends */
     private const RAW_TEXT_ELEMENTS = [
         'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp',
     ];
+
+    /** @var array<string, true>|null the names legacyPrefix() looks for, filled on first use */
+    private static ?array $legacyNames = null;
 
     /**
      * Apply highlight to words in body text
@@ -95,6 +112,101 @@ class Highlighter
         }
 
         return $body;
+    }
+
+    /**
+     * Highlight words in plain text and return HTML.
+     *
+     * The terms are matched in the raw text first and every piece is escaped afterwards, so
+     * a term can never match inside an entity the escaping produces ("amp" in "a & b") or
+     * inside markup. Use apply() for text that already is HTML. Where terms start at the same
+     * position the longest wins; a match that starts earlier is kept even when a longer term
+     * starts inside it. Matching ignores case; in text that is not valid UTF-8, only for ASCII
+     * letters, and a match there never splits a valid character. In valid text a term that is
+     * not valid UTF-8 is left out. The method throws nothing of its own. Where PCRE cannot
+     * compile the pattern (a term too long, for one) PHP raises its warning, and where it cannot
+     * finish matching (a backtracking limit) it raises none; either way the text is returned
+     * escaped, without highlights.
+     *
+     * @param string|string[] $words words to highlight; a string is split at ASCII white space
+     *                               (space, tab, line breaks, vertical tab, form feed)
+     * @param string          $body  plain text (not HTML)
+     * @param string          $pre   markup to begin a highlight (inserted raw)
+     * @param string          $post  markup to end a highlight (inserted raw)
+     *
+     * @return string escaped HTML with the highlights
+     */
+    public static function applyPlainText(string|array $words, string $body, string $pre = '<mark>', string $post = '</mark>'): string
+    {
+        if (!is_array($words)) {
+            // ASCII white space only: under a locale such as Windows-1252, "\s" also matches the
+            // byte 0xA0, which is part of UTF-8 characters ("à" is C3 A0)
+            $words = explode(' ', (string) preg_replace('/[\x09-\x0D\x20]+/', ' ', (string) $words));
+        }
+        $words = array_map(static fn ($word): string => (string) $word, $words);
+        // The text sets the mode: "/iu" for valid UTF-8, where a term that is not valid UTF-8
+        // could only match part of a character and is left out; otherwise the bytewise "/i",
+        // which folds ASCII letters only. A term takes a slot only if that mode tells it apart
+        // from the terms before it: "/iu" compares by simple case folding ("Σ" and "ς" are one
+        // term, "İ" and "i̇" two). symfony/polyfill-mbstring has no MB_CASE_FOLD_SIMPLE: there
+        // only ASCII case variants share a slot, as in the bytewise mode (a non-ASCII case
+        // variant takes its own slot; the highlight is the same).
+        $unicode = preg_match('//u', $body) === 1;
+        $terms = [];
+        foreach ($words as $word) {
+            if ($unicode && preg_match('//u', $word) !== 1) {
+                continue;
+            }
+            $key = $unicode && \defined('MB_CASE_FOLD_SIMPLE')
+                ? mb_convert_case($word, \MB_CASE_FOLD_SIMPLE, self::ENCODING)
+                : strtolower($word);
+            if ($word !== '' && !isset($terms[$key])) {
+                $terms[$key] = $word;
+            }
+        }
+        $escape = static fn (string $piece): string => htmlspecialchars($piece, ENT_QUOTES | ENT_SUBSTITUTE, self::ENCODING);
+        if ($terms === []) {
+            return $escape($body);
+        }
+        // longest first, in what the matcher steps over: simple case folding maps one character
+        // to one, so under "/iu" a term matches as many characters as it has ("K" (Kelvin, 3
+        // bytes) matches one, "ka" two)
+        $length = $unicode
+            ? static fn (string $term): int => (int) preg_match_all('/./su', $term)
+            : static fn (string $term): int => strlen($term);
+        usort($terms, static fn (string $a, string $b): int => $length($b) <=> $length($a));
+        $terms = array_slice($terms, 0, self::MAX_TERMS);
+        if ($unicode) {
+            $pattern = '/(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $terms)) . ')/iu';
+        } else {
+            // Bytewise, without "/i": under a locale such as Windows-1252, PCRE's "/i" also folds
+            // bytes above 127, which are pieces of UTF-8 characters here ("Ê" would match "Ú").
+            // An ASCII letter becomes a class of its two cases; preg_quote() escapes no letter.
+            $caseless = static fn (string $t): string => (string) preg_replace_callback(
+                '/[A-Za-z]/',
+                static fn (array $m): string => '[' . strtolower($m[0]) . strtoupper($m[0]) . ']',
+                preg_quote($t, '/'),
+            );
+            // A match neither starts nor ends inside a valid character of the text: that
+            // character would be split, and escaping would replace both halves. A match of an
+            // ASCII term can do neither, so the check is left out when every term is ASCII
+            // (which keeps the pattern of a long ASCII term small).
+            $alternation = '(' . implode('|', array_map($caseless, $terms)) . ')';
+            $pattern = preg_match('/[\x80-\xFF]/', implode('', $terms)) === 1
+                ? '/(?!' . self::INSIDE_A_CHARACTER . ')' . $alternation . '(?!' . self::INSIDE_A_CHARACTER . ')/'
+                : '/' . $alternation . '/';
+        }
+        $pieces = preg_split($pattern, $body, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (false === $pieces) {
+            return $escape($body);
+        }
+        $html = '';
+        foreach ($pieces as $index => $piece) {
+            // preg_split puts the captured matches at the odd positions
+            $html .= 1 === $index % 2 ? $pre . $escape($piece) . $post : $escape($piece);
+        }
+
+        return $html;
     }
 
     /**
@@ -283,6 +395,80 @@ class Highlighter
      * @return string
      */
     private static function highlightText(string $needle, string $text, string $pre, string $post): string
+    {
+        // A character reference (&amp; &#39; &#x27;) is one unit of text: never match inside
+        // one or across its edge, or the highlight breaks the entity ("&<mark>amp</mark>;").
+        // Browsers also decode a numeric reference without its semicolon (&#39 x), and a legacy
+        // name without it (&amp b, "&copy" of "&copycat;"). A name that HTML does not define, or
+        // one without a semicolon that is not a legacy name (&cat;, &cat), is matched as text.
+        $pieces = preg_split('/(&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);?)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (false === $pieces || 1 === count($pieces)) {
+            return self::highlightPlain($needle, $text, $pre, $post);
+        }
+        $ret = '';
+        $plain = '';
+        foreach ($pieces as $i => $piece) {
+            // odd indexes hold the captured candidates
+            $unit = 0 === $i % 2 ? '' : self::referenceUnit($piece);
+            if ('' === $unit) {
+                $plain .= $piece;
+                continue;
+            }
+            $ret .= self::highlightPlain($needle, $plain, $pre, $post) . $unit;
+            $plain = substr($piece, strlen($unit));
+        }
+
+        return $ret . self::highlightPlain($needle, $plain, $pre, $post);
+    }
+
+    /**
+     * The start of "&...", "&...;" that a browser decodes as one character reference: all of a
+     * numeric one, with or without the semicolon; all of "&name;" for a name that HTML defines
+     * (html_entity_decode() knows every HTML5 name, aliases such as &AMP; included); otherwise
+     * the longest legacy name at its start, or '' when there is none
+     */
+    private static function referenceUnit(string $candidate): string
+    {
+        if ('#' === $candidate[1]) {
+            return $candidate;
+        }
+        $decoded = html_entity_decode($candidate, ENT_QUOTES | ENT_HTML5, self::ENCODING);
+        if (str_ends_with($candidate, ';') && $decoded !== $candidate) {
+            return $candidate;
+        }
+
+        return self::legacyPrefix($candidate);
+    }
+
+    /**
+     * The longest start of "&name" or "&name;" that a browser decodes as a reference without
+     * the semicolon ("&copy" of "&copycat;", shown as "©cat;"), or '' when there is none
+     */
+    private static function legacyPrefix(string $candidate): string
+    {
+        if (null === self::$legacyNames) {
+            // HTML5 decodes these 106 names without a semicolon: the ISO-8859-1 names of HTML 4
+            // (with amp, lt, gt and quot) and six upper-case aliases
+            self::$legacyNames = ['AMP' => true, 'COPY' => true, 'GT' => true, 'LT' => true, 'QUOT' => true, 'REG' => true];
+            foreach (get_html_translation_table(HTML_ENTITIES, ENT_COMPAT | ENT_HTML401, 'ISO-8859-1') as $entity) {
+                self::$legacyNames[substr($entity, 1, -1)] = true;
+            }
+        }
+        $name = rtrim(substr($candidate, 1), ';');
+        // the longest of these names has six characters ("frac12")
+        for ($length = min(strlen($name), 6); $length >= 2; --$length) {
+            if (isset(self::$legacyNames[substr($name, 0, $length)])) {
+                return '&' . substr($name, 0, $length);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Highlight needle in text that holds no character reference
+     */
+    private static function highlightPlain(string $needle, string $text, string $pre, string $post): string
     {
         // the "u" modifier reads both as ENCODING, UTF-8; a needle that is not valid UTF-8,
         // or too long to compile (13,105 four-byte or 32,764 one-byte characters), would fail
