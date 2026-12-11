@@ -25,6 +25,7 @@
 * `Key\FileStorage::saveIfAbsent()`, and so `Key\Basic::create()` and `Jwt\KeyFactory::build()`, takes a lock on the key while it creates the key file, when it can, as `replaceIfDamaged()` already does for a repair. Where a lock was taken, an empty lock file is left beside the key file, named like it with `.lock` in place of `.php`. The file holds nothing and must not be removed: a lock file deleted while a request holds it lets a second request take a second lock on the same key, and both can then write it. A XOOPS site has one such file per key in `xoops_data/data` (for example `…-key-cacheid.lock` beside `…-key-cacheid.php`)
 * `Key\FileStorage::saveIfAbsent()` without hard links moves the new key file into place only while it holds the key's lock, and only if no key file has appeared meanwhile; with neither hard links nor a lock it stores nothing and returns `false`. Before, the last of several concurrent requests won there
 * `Key\FileStorage::save()` on Windows tries the rename up to five times with short pauses when another process has the key file open; `saveIfAbsent()` never tries a second time, and none of them waits when `rename()` is disabled
+* `I18n\Translator::t()` no longer looks up a label followed by a line feed as a constant name
 * `Request::get()` with the `METHOD` hash uses `getMethod()`, as `getVar()`, `hasVar()` and `setVar()` do: when `REQUEST_METHOD` is missing or not a string it returns the `$_REQUEST` values without a warning
 * `IPAddress::sameSubnet()` returns `false` for a `null` net mask, which matched every address (IPv4 and IPv6), and for a float mask, also a whole one such as `24.0`, which worked as 24
 
@@ -32,6 +33,9 @@
 * `Request::getStrictInt($name, $default = null, $hash = 'default')`: the value only when it is a canonical decimal integer (`-?(0|[1-9][0-9]*)`), not trimmed or converted; anything else gives the default
 * `Request::resetHeaders()`: clears the request headers that `getHeader()` read and keeps, for long-running workers and tests that change `$_SERVER`
 * `Highlighter::applyPlainText($words, $body, $pre = '<mark>', $post = '</mark>')`: highlights terms in plain text and returns escaped HTML. The terms are matched in the raw text and every piece is escaped afterwards, so a term never matches inside an entity or markup the escaping produces; matching ignores case, where terms start at the same position the longest wins (a match that starts earlier is kept even when a longer term starts inside it), and at most the 32 longest distinct terms are used. A string of terms is split at ASCII white space. In text that is not valid UTF-8, case is ignored for ASCII letters only, and a match never splits a valid character
+* `I18n\Security\PathGuard` and `I18n\Security\PathException`: checks language, module and domain names and resolves a relative path inside a folder, refusing NUL bytes, stream markers, parent segments, Windows device names, a link to no file and paths that leave the folder, also through a link
+* `I18n\Catalog\ConstantTier`: tells whether a key is a language constant name (`KEY_PATTERN`) and returns its value when it is defined
+* `I18n\Translator::keyFor($label, $moduleDirname)`: the `_MI_<MODULE>_…` constant whose value is a label that a module manifest evaluated, so an installer can store the key instead of the translated text; when several constants match, the one ending in `_NAME` is returned if exactly one does, otherwise the label, which is also returned when none matches
 
 ## [1.3.4-RC6] - 2026-12-02
 
