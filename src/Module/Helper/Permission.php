@@ -38,7 +38,7 @@ class Permission extends AbstractHelper
     protected $dirname;
 
     /**
-     * @var \XoopsGrouppermHandler
+     * @var \XoopsGroupPermHandler
      */
     protected $permissionHandler;
 
