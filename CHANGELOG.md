@@ -1,6 +1,6 @@
 # XMF ChangeLog
 
-## [Unreleased]
+## [1.4.0] - 2026-12-12
 
 ### Bug Fixes
 * `Key\FileStorage::save()` replaces a key file by writing the new key in full to a file beside it and renaming that file over the key file, so a reader finds the old key or the new one and a write that fails leaves the old key as it was. A key file that is already there was written in place, where a failed write could leave it damaged. A key file that is read-only is still not replaced. The temporary file is created in the real path of the key folder; where that path cannot be resolved, nothing is written
