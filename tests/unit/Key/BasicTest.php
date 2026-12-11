@@ -99,7 +99,8 @@ class BasicTest extends \PHPUnit\Framework\TestCase
 
             $this->assertFalse($key->create());
             $this->assertSame($created, $key->getSigning());
-            $this->assertSame(['fubar-key-test.php'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+            // FileStorage creates a key under its lock, whose file stays beside the key.
+            $this->assertSame(['fubar-key-test.lock', 'fubar-key-test.php'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
         });
     }
 
