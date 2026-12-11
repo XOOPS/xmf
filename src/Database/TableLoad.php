@@ -102,7 +102,7 @@ class TableLoad
      *
      * @param string $table name of table to truncate
      *
-     * @return int number of affected rows
+     * @return int|false number of affected rows, or false if the statement failed
      */
     public static function truncateTable($table)
     {
@@ -113,11 +113,12 @@ class TableLoad
         $sql = 'TRUNCATE TABLE ' . $prefixedTable;
         // TRUNCATE is DDL — prefer exec() where the connection provides it,
         // falling back to queryF() on cores that predate exec().
-        $result = static::executeWrite($db, $sql);
-        if (false !== $result) {
-            $result = $db->getAffectedRows();
+        if (false === static::executeWrite($db, $sql)) {
+            return false;
         }
-        return $result;
+        $rows = $db->getAffectedRows();
+
+        return is_numeric($rows) ? (int) $rows : 0;
     }
 
     /**
@@ -155,7 +156,7 @@ class TableLoad
      * @param \CriteriaElement $criteria    optional criteria
      * @param string[]         $skipColumns do not include columns in this list
      *
-     * @return array of table rows
+     * @return array|false table rows; false when the query failed (an empty table is [])
      */
     public static function extractRows($table, $criteria = null, $skipColumns = array())
     {
@@ -169,14 +170,25 @@ class TableLoad
             $sql .= $criteria->renderWhere();
         }
         $rows = array();
-        $result = $db->query($sql);
-        if ($result) {
-            while (false !== ($row = $db->fetchArray($result))) {
-                $rows[] = $row;
+        try {
+            $result = $db->query($sql);
+            if (!is_object($result)) {
+                // false (failed) or true (no result set): no rows to read
+                return false;
             }
+            try {
+                while (false !== ($row = $db->fetchArray($result))) {
+                    $rows[] = $row;
+                }
+                if ($db->errno() !== 0) {
+                    return false;
+                }
+            } finally {
+                $db->freeRecordSet($result);
+            }
+        } catch (\Throwable) {
+            return false;
         }
-
-        $db->freeRecordSet($result);
 
         if (!empty($skipColumns)) {
             foreach ($rows as $index => $row) {
@@ -202,6 +214,9 @@ class TableLoad
     public static function saveTableToYamlFile($table, $yamlFile, $criteria = null, $skipColumns = array())
     {
         $rows = static::extractRows($table, $criteria, $skipColumns);
+        if (false === $rows) {
+            return false;
+        }
 
         $count = Yaml::save($rows, $yamlFile);
 
