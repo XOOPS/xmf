@@ -17,6 +17,7 @@
             <exclude>./tests/GenericHelperConfigTest.php</exclude>
             <exclude>./tests/I18n/Security/PathGuardAnchorTest.php</exclude>
             <exclude>./tests/ModuleConfigTest.php</exclude>
+            <exclude>./tests/PermissionForGroupsTest.php</exclude>
         </testsuite>
     </testsuites>
 

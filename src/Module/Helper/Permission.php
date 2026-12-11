@@ -13,6 +13,8 @@
 namespace Xmf\Module\Helper;
 
 use Xmf\Module\Helper;
+use Xmf\Permissions\CoreGroupPermissionGateway;
+use Xmf\Permissions\GroupPermissionSynchronizer;
 
 /**
  * Methods to help manage permissions within a module
@@ -83,6 +85,36 @@ class Permission extends AbstractHelper
     }
 
     /**
+     * Check a permission for the given groups (for example another user's) instead of the
+     * current user's. The admin group passes, as with checkPermission()'s default; entries
+     * that are not positive integers are dropped, and an empty list gives false.
+     *
+     * @param string    $gperm_name   name of the permission to test
+     * @param int       $gperm_itemid id of the object to check
+     * @param int|array<mixed> $groups one group id or a list
+     *
+     * @return bool true if one of the groups has access, false if not
+     */
+    public function checkPermissionForGroups(string $gperm_name, int $gperm_itemid, int|array $groups): bool
+    {
+        // XoopsUser::getGroups() gives digit strings; "2x", 1.5, 0 and -1 are dropped.
+        $groupIds = [];
+        foreach (is_array($groups) ? $groups : [$groups] as $id) {
+            $id = is_int($id) || is_string($id) ? filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+            if (false !== $id) {
+                $groupIds[] = $id;
+            }
+        }
+        /** @var \XoopsGroupPermHandler|false|null $handler xoops_getHandler() can fail */
+        $handler = $this->permissionHandler;
+        if ([] === $groupIds || !is_object($handler)) {
+            return false;
+        }
+
+        return (bool) $handler->checkRight($gperm_name, $gperm_itemid, $groupIds, $this->mid, true);
+    }
+
+    /**
      * Get all item IDs for which a group (or set of groups) has a specific permission
      * Return an array of items for which the specified groups have the named permission
      *
@@ -93,6 +125,10 @@ class Permission extends AbstractHelper
      */
     public function getItemIds($gperm_name, $gperm_groupid)
     {
+        // Core builds no group condition for an empty list and would return every item.
+        if ([] === $gperm_groupid) {
+            return [];
+        }
         return $this->permissionHandler->getItemIds(
             $gperm_name,
             $gperm_groupid,
@@ -165,24 +201,15 @@ class Permission extends AbstractHelper
             $groups[$index] = (int) $group;
         }
 
-        $result = true;
-
-        // First, delete any existing permissions for this name and id
-        $this->deletePermissionForItem($gperm_name, $gperm_itemid);
-
-        // Save the new permissions
-        if (count($groups) > 0) {
-            foreach ($groups as $group_id) {
-                $this->permissionHandler->addRight(
-                    $gperm_name,
-                    $gperm_itemid,
-                    $group_id,
-                    $this->mid
-                );
-            }
+        // Read, replace and restore through the checked synchronizer: an unreadable current
+        // state writes nothing, and a failed insert puts the previous grants back.
+        $gperm_name = (string) $gperm_name;
+        if ((int) $this->mid < 1 || '' === $gperm_name) {
+            return false;
         }
 
-        return $result;
+        return (new GroupPermissionSynchronizer(new CoreGroupPermissionGateway($this->permissionHandler)))
+            ->synchronize((int) $this->mid, $gperm_name, $gperm_itemid, array_values($groups));
     }
 
     /**
