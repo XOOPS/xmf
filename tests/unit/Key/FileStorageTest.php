@@ -215,15 +215,19 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     /**
      * fetch() refuses a file whose code throws an Error, but a warning that
      * the site's error handler turns into an exception still reaches the caller.
+     *
+     * A missing key file is a quiet false now, so the warning
+     * comes from a key file that is there and raises one as it runs.
      */
     public function testFetchLetsAnExceptionFromTheErrorHandlerThrough()
     {
+        file_put_contents($this->keyFile(), "<?php\nreturn \$xmfNoSuchVariable . 'key';\n");
         set_error_handler(static function (int $level, string $message): bool {
             throw new \ErrorException($message, 0, $level);
         });
         try {
             $this->object->fetch($this->testKey);
-            $this->fail('the warning for the missing key file did not reach the error handler');
+            $this->fail('the warning of the key file did not reach the error handler');
         } catch (\ErrorException $e) {
             $this->assertSame(E_WARNING, $e->getSeverity());
         } finally {
@@ -235,7 +239,8 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
     {
         $this->assertTrue($this->object->saveIfAbsent($this->testKey, 'data'));
         $this->assertSame('data', $this->object->fetch($this->testKey));
-        $this->assertSame([basename($this->keyFile())], $this->storedFiles());
+        // Every creator publishes under the key's lock, whose file stays beside the key.
+        $this->assertSame($this->keyAndLockFiles(), $this->storedFiles());
     }
 
     /**
@@ -308,17 +313,16 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('second', $this->object->fetch($this->testKey));
     }
 
-    public function testANewKeyFileGetsTheAccessModeOfAnyNewFile()
+    /**
+     * A new key file is owner-only (0600), not the mode the
+     * process gives any new file.
+     */
+    public function testANewKeyFileIsOwnerOnly()
     {
         if ('\\' === DIRECTORY_SEPARATOR) {
             $this->markTestSkipped('Windows has no such access modes');
         }
-        // A plain new file beside the keys: the directory may hand down its own defaults.
-        $control = $this->storageRoot . '/control';
-        file_put_contents($control, 'x');
-        clearstatcache();
-        $expected = fileperms($control) & 0777;
-        unlink($control);
+        $expected = 0600;
 
         $this->assertTrue($this->object->save($this->testKey, 'data'));
         $this->assertTrue($this->object->saveIfAbsent('second-key', 'data'));
@@ -388,8 +392,13 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         ];
     }
 
+    /**
+     * No key bytes go through a link. A link to no file is
+     * replaced by the key file and its target is not created. saveIfAbsent()
+     * replaces it under the key's lock, whose file stays beside it.
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('linksToAKeyThatIsNotThereYet')]
-    public function testAKeyIsCreatedWhereASymbolicLinkPoints(string $method, string $kind)
+    public function testALinkToNoFileIsReplacedByTheKeyFile(string $method, string $kind)
     {
         $shared = $this->storageRoot . '/shared-key.php';
         $between = $this->storageRoot . '/between.php';
@@ -405,13 +414,14 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             $this->assertTrue($this->object->$method($this->testKey, 'data'));
 
             clearstatcache();
-            $this->assertTrue(is_link($this->keyFile()), 'the link itself is not replaced');
+            $this->assertFalse(is_link($this->keyFile()), 'the link is replaced by the key file');
             if ('chain' === $kind) {
-                $this->assertTrue(is_link($between), 'the link in between is not replaced');
+                $this->assertTrue(is_link($between), 'the link in between is left alone');
             }
-            $this->assertFileExists($shared);
+            $this->assertFileDoesNotExist($shared, 'nothing is written where the link pointed');
             $this->assertSame('data', $this->object->fetch($this->testKey));
-            $this->assertSame([basename($this->keyFile())], $this->storedFiles(), 'no temporary file is left');
+            $expected = 'save' === $method ? [basename($this->keyFile())] : $this->keyAndLockFiles();
+            $this->assertSame($expected, $this->storedFiles(), 'no temporary file is left');
         } finally {
             @unlink($between);
             @unlink($shared);
@@ -435,10 +445,15 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         }
     }
 
-    public function testSaveWritesThroughASymbolicLink()
+    /**
+     * save() replaces a link to a key file by the key file and
+     * leaves the file the link pointed to as it was.
+     */
+    public function testSaveReplacesASymbolicLinkAndLeavesItsTarget()
     {
         $shared = $this->storageRoot . '/shared-key.php';
-        file_put_contents($shared, "<?php\nreturn 'first';\n");
+        $sharedBytes = "<?php\nreturn 'first';\n";
+        file_put_contents($shared, $sharedBytes);
         if (!function_exists('symlink') || !@symlink($shared, $this->keyFile())) {
             unlink($shared);
             $this->markTestSkipped('symbolic links are not available here');
@@ -447,8 +462,9 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
             $this->assertTrue($this->object->save($this->testKey, 'second'));
 
             clearstatcache();
-            $this->assertTrue(is_link($this->keyFile()), 'the link itself is not replaced');
-            $this->assertStringContainsString("'second'", (string) file_get_contents($shared));
+            $this->assertFalse(is_link($this->keyFile()), 'the link is replaced by the key file');
+            $this->assertSame('second', $this->object->fetch($this->testKey));
+            $this->assertSame($sharedBytes, file_get_contents($shared), 'the link\'s target is unchanged');
             $this->assertSame(['shared-key.php'], array_values(array_diff(scandir($this->storageRoot), ['.', '..', 'keys'])));
         } finally {
             unlink($shared);
@@ -696,7 +712,11 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         $this->object->replaceIfDamaged($this->testKey, '');
     }
 
-    public function testReplaceIfDamagedKeepsTheAccessModeOfTheKeyFile()
+    /**
+     * The replacement is owner-only; a wider mode of the
+     * damaged file is not kept.
+     */
+    public function testReplaceIfDamagedWritesAnOwnerOnlyKeyFile()
     {
         if ('\\' === DIRECTORY_SEPARATOR) {
             $this->markTestSkipped('Windows has no such access modes');
@@ -706,7 +726,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
 
         $this->assertTrue($this->object->replaceIfDamaged($this->testKey, 'new'));
         clearstatcache();
-        $this->assertSame(0640, fileperms($this->keyFile()) & 0777);
+        $this->assertSame(0600, fileperms($this->keyFile()) & 0777);
     }
 
     /**
