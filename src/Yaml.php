@@ -84,7 +84,7 @@ class Yaml
     /**
      * Read a file containing YAML into a PHP array
      *
-     * @param string $yamlFile filename of YAML file
+     * @param mixed $yamlFile filename of YAML file; anything but a non-empty string gives false
      *
      * @return array|false PHP array or false on error
      *
@@ -92,6 +92,9 @@ class Yaml
      */
     public static function read($yamlFile)
     {
+        if (!is_string($yamlFile) || $yamlFile === '') {
+            return false;
+        }
         if (!file_exists($yamlFile)) {
             return false;
         }
