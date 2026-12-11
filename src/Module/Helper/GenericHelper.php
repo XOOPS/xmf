@@ -161,17 +161,28 @@ abstract class GenericHelper extends AbstractHelper
     protected function initConfig()
     {
         $this->addLog('INIT CONFIG');
-        global $xoopsModule;
+        global $xoopsModule, $xoopsModuleConfig;
+        // The core loads $xoopsModuleConfig only for a module with hasconfig/hascomments
+        // (not the system module), always as an array: [] is a loaded answer (no options);
+        // unset, null or any other non-array means not loaded, so read the database.
         if (
             isset($xoopsModule) && is_object($xoopsModule)
             && $xoopsModule->getVar('dirname') === $this->dirname
+            && is_array($xoopsModuleConfig ?? null)
         ) {
-            global $xoopsModuleConfig;
             $this->configs = $xoopsModuleConfig;
         } else {
+            /** @var \XoopsModule|false|null $module getByDirname() gives false for a missing module */
+            $module = $this->getModule();
+            if (!is_object($module)) {
+                // A module that does not exist has no options: getConfig() gives its default.
+                $this->configs = [];
+
+                return;
+            }
             /** @var \XoopsConfigHandler $config_handler */
             $config_handler = xoops_getHandler('config');
-            $this->configs = $config_handler->getConfigsByCat(0, $this->getModule()->getVar('mid'));
+            $this->configs = $config_handler->getConfigsByCat(0, $module->getVar('mid'));
         }
     }
 
