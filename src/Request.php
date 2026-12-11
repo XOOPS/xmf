@@ -38,15 +38,16 @@ class Request
     public const MASK_ALLOW_HTML = 4;
 
     /**
-     * Gets the request method
+     * Gets the request method, upper case; '' when REQUEST_METHOD is missing or not a
+     * string (a CLI run), never a guessed GET
      *
      * @return string
      */
     public static function getMethod()
     {
-        $method = strtoupper($_SERVER['REQUEST_METHOD']);
+        $method = $_SERVER['REQUEST_METHOD'] ?? '';
 
-        return $method;
+        return is_string($method) ? strtoupper($method) : '';
     }
 
     /**
@@ -120,7 +121,10 @@ class Request
                 break;
         }
 
-        if (isset($input[$name]) && null !== $input[$name]) {
+        if (
+            isset($input[$name]) && null !== $input[$name]
+            && (!is_array($input[$name]) || 'ARRAY' === $type || 'NONE' === $type)
+        ) {
             // Get the variable from the input hash and clean it
             $var = static::cleanVar($input[$name], $mask, $type);
         } elseif (null !== $default) {
@@ -149,6 +153,31 @@ class Request
     public static function getInt($name, $default = 0, $hash = 'default')
     {
         return (int) static::getVar($name, $default, $hash, 'int');
+    }
+
+    /**
+     * Read a canonical decimal integer without coercing or trimming the original input.
+     *
+     * Only "0" or an optional "-" and digits without a leading zero, within PHP's int range,
+     * are read; anything else ("+1", " 1", "01", "1.0", "1e3", an array) gives $default.
+     *
+     * @param string   $name    Variable name
+     * @param int|null $default value for a variable that is missing or not such an integer
+     * @param string   $hash    Where the var should come from (GET, POST, FILES, COOKIE, ENV, SERVER, SESSION, METHOD, DEFAULT/REQUEST)
+     *
+     * @return int|null the integer, or $default
+     */
+    public static function getStrictInt(string $name, ?int $default = null, string $hash = 'default'): ?int
+    {
+        $value = static::getVar($name, null, $hash, 'none', self::MASK_ALLOW_RAW | self::MASK_NO_TRIM);
+        if (is_int($value)) {
+            return $value;
+        }
+        if (!is_string($value) || !preg_match('/\A-?(?:0|[1-9][0-9]*)\z/', $value)) {
+            return $default;
+        }
+        $integer = filter_var($value, FILTER_VALIDATE_INT);
+        return $integer === false ? $default : $integer;
     }
 
     /**
@@ -329,7 +358,29 @@ class Request
     }
 
     /**
+     * Request headers read by getHeader(), lower-case names; null until the first read
+     *
+     * @var array<string, mixed>|null
+     */
+    private static ?array $headerCache = null;
+
+    /**
+     * Clear the cached request header map populated by getHeader().
+     *
+     * Useful in long-lived workers or tests that mutate $_SERVER between calls.
+     *
+     * @return void
+     */
+    public static function resetHeaders(): void
+    {
+        self::$headerCache = null;
+    }
+
+    /**
      * get request header
+     *
+     * Content-Type and Content-Length are also found when the server passes them as
+     * CONTENT_TYPE / CONTENT_LENGTH (without the HTTP_ prefix).
      *
      * @param string      $headerName name of header to retrieve, case-insensitive
      * @param string|null $default    default to return if named header is not found
@@ -338,10 +389,7 @@ class Request
      */
     public static function getHeader($headerName, $default = '')
     {
-        /** @var string[] $headers */
-        static $headers = null;
-
-        if (null === $headers) {
+        if (null === self::$headerCache) {
             $headers = array();
             if (function_exists('apache_request_headers')) {
                 $rawHeaders = apache_request_headers();
@@ -356,9 +404,17 @@ class Request
                         $headers[$translatedName] = $value;
                     }
                 }
+                // PHP stores these two without the HTTP_ prefix.
+                foreach (array('CONTENT_TYPE' => 'content-type', 'CONTENT_LENGTH' => 'content-length') as $key => $header) {
+                    if (isset($_SERVER[$key]) && !isset($headers[$header])) {
+                        $headers[$header] = $_SERVER[$key];
+                    }
+                }
             }
+            self::$headerCache = $headers;
         }
 
+        $headers = self::$headerCache;
         $name = strtolower($headerName);
         if (isset($headers[$name])) {
             $headerValue = $headers[$name];
@@ -384,7 +440,7 @@ class Request
     {
         $hash = strtoupper($hash);
         if ('METHOD' === $hash) {
-            $hash = strtoupper($_SERVER['REQUEST_METHOD']);
+            $hash = self::getMethod();
         }
 
         // Get the requested hash and determine existing value
@@ -411,7 +467,7 @@ class Request
     {
         $hash = strtoupper($hash);
         if ('METHOD' === $hash) {
-            $hash = strtoupper($_SERVER['REQUEST_METHOD']);
+            $hash = self::getMethod();
         }
 
         // Get the requested hash and determine existing value
@@ -491,7 +547,7 @@ class Request
         $hash = strtoupper($hash);
 
         if ('METHOD' === $hash) {
-            $hash = strtoupper($_SERVER['REQUEST_METHOD']);
+            $hash = self::getMethod();
         }
 
         switch ($hash) {
