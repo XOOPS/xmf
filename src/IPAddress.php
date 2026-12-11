@@ -120,29 +120,64 @@ class IPAddress
      * Accepts net masks for both IPV4 and IPV6 and will select the appropriate one, to
      * allow checking policy against request input with minimal method calls.
      *
-     * @param string $matchIp  presentation form ip address to compare
-     * @param int    $netMask4 network mask, bits to match <= 32 for IPV4
-     * @param int    $netMask6 network mask, bits to match <=128 for IPV6
+     * @param string     $matchIp  presentation form ip address to compare
+     * @param int|string $netMask4 network mask, bits to match <= 32 for IPV4; a string of one to
+     *                             three digits (a configuration value, spaces around ignored) is
+     *                             read as that number
+     * @param int|string $netMask6 network mask, bits to match <=128 for IPV6; a string as for
+     *                             $netMask4
      *
      * @return bool true if $this->ip and $matchIp are both in the specified subnet
      */
     public function sameSubnet($matchIp, $netMask4, $netMask6)
     {
+        // Masks are whole numbers: an int, or a string of digits (configuration values).
+        // "1.5", "24abc", "2e1" and floats never match (is_numeric() + (int) read them as 1 and 24).
         $match = new IPAddress($matchIp);
         if (false !== $this->ipVersion() && ($this->ipVersion() === $match->ipVersion())) {
             switch ($this->ipVersion()) {
                 case 4:
-                    $mask = (-1) << (32 - $netMask4);
+                    $bits = self::maskBits($netMask4, 32);
+                    if (null === $bits) {
+                        return false;
+                    }
+                    $mask = (-1) << (32 - $bits);
                     return ((ip2long($this->ip) & $mask) === (ip2long($match->asReadable()) & $mask));
                 case 6:
+                    $bits = self::maskBits($netMask6, 128);
+                    if (null === $bits) {
+                        return false;
+                    }
                     $ipBits = $this->asBinaryString($this);
                     $matchBits = $this->asBinaryString($match);
-                    return (0 === strncmp($ipBits, $matchBits, $netMask6));
+                    return (0 === strncmp($ipBits, $matchBits, $bits));
                 default:
                     break;
             }
         }
         return false;
+    }
+
+    /**
+     * A net mask as a bit count in [0, $max], or null when it is not a whole number in range
+     *
+     * @param mixed $mask an int, or a string of digits
+     * @param int   $max  32 for IPv4, 128 for IPv6
+     *
+     * @return int|null
+     */
+    private static function maskBits($mask, int $max): ?int
+    {
+        // Surrounding whitespace is trimmed: Protector splits its "24/56" setting with
+        // explode('/'), so "24 / 56" gives " 56", which is_numeric() always accepted.
+        if (is_string($mask) && 1 === preg_match('/\A[0-9]{1,3}\z/', trim($mask))) {
+            $mask = (int) trim($mask);
+        }
+        if (!is_int($mask) || $mask < 0 || $mask > $max) {
+            return null;
+        }
+
+        return $mask;
     }
 
     /**
