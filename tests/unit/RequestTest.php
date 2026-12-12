@@ -293,7 +293,11 @@ class RequestTest extends \PHPUnit\Framework\TestCase
             $_SESSION = [];
         } else {
             $this->defaultSessionHandler ??= new \SessionHandler();
-            $this->sessionHandler = new class implements \SessionHandlerInterface {
+            $this->sessionHandler = new class implements
+                \SessionHandlerInterface,
+                \SessionIdInterface,
+                \SessionUpdateTimestampHandlerInterface
+            {
                 private array $sessions = [];
 
                 public function open(string $path, string $name): bool
@@ -326,6 +330,22 @@ class RequestTest extends \PHPUnit\Framework\TestCase
                 public function gc(int $max_lifetime): int|false
                 {
                     return 0;
+                }
+
+                public function create_sid(): string
+                {
+                    return bin2hex(random_bytes(16));
+                }
+
+                public function validateId(string $id): bool
+                {
+                    return isset($this->sessions[$id]);
+                }
+
+                public function updateTimestamp(string $id, string $data): bool
+                {
+                    // In-memory sessions have no expiry timestamp to refresh.
+                    return true;
                 }
             };
 
