@@ -37,6 +37,11 @@ class FileStorage implements StorageInterface
     protected $systemSecret;
 
     /**
+     * @var array<string, true> the key locks this process holds, by lock file
+     */
+    private static array $heldLocks = [];
+
+    /**
      * FileStorage constructor.
      *
      * @param string|null $storagePath  filesystem path to storage (without trailing slash)
@@ -56,19 +61,25 @@ class FileStorage implements StorageInterface
      * hold a path separator and so cannot address another directory. The key
      * classes ({@see KeyAbstract}) reduce a name to letters, digits, underscore
      * and hyphen themselves; this check covers a direct call. On a file system
-     * that ignores case, names that differ only in case are the same file.
+     * that ignores case, names that differ only in case are the same file. The
+     * system secret is part of the same file name and is held to the same
+     * characters, so a constructor argument cannot carry a path either.
      *
      * @param string|int $name key name; any other type is refused
      *
      * @return string file name
      *
-     * @throws \InvalidArgumentException on a name with any other character, or an empty one
+     * @throws \InvalidArgumentException on a name with any other character, or an empty one,
+     *                                   and on a system secret with any other character
      */
     protected function fileName($name)
     {
         // \z, not $: a trailing line feed must not pass.
         if ((!is_string($name) && !is_int($name)) || 1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $name)) {
             throw new \InvalidArgumentException('Invalid key name');
+        }
+        if (1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $this->systemSecret)) {
+            throw new \InvalidArgumentException('Invalid system secret');
         }
 
         return $this->storagePath . "/{$this->systemSecret}-key-{$name}.php";
@@ -91,12 +102,27 @@ class FileStorage implements StorageInterface
     /**
      * Save key data by name, replacing a key of that name
      *
-     * A new key is written under another name and then moved into place, so a
-     * reader never finds part of a key file. A key file that is already there,
-     * or a symbolic link in its place, is written in place as before: it keeps
-     * its owner, group and access mode, a read-only file is not replaced, and a
-     * link is followed. A write in place that fails can leave a damaged file,
-     * which fetch() then refuses.
+     * The key is written in full to a new file beside the key file, readable
+     * and writable by its owner only (mode 0600) before any key byte goes in,
+     * and that file is then renamed over the key file. A reader finds the old
+     * key or the new one, never a part, and a write that fails leaves the old
+     * key file as it was. The new file belongs to the user PHP runs as and has
+     * mode 0600, whatever owner, group and mode the old one had. Outside
+     * Windows, replace a key as the user the site's PHP runs as (the PHP-FPM
+     * pool's user, or the web server's under mod_php): a key replaced by
+     * another user (a command-line account, say) cannot be read by the site,
+     * unless its PHP runs as root. A key file
+     * that is read-only is not replaced. A symbolic link in the key file's
+     * place is replaced by the key file: the key is never written to where a
+     * link points, and the link's target is left as it was. On Windows,
+     * chmod() only sets or clears the read-only attribute: who may read the
+     * file is decided by the access list it inherits from the directory.
+     *
+     * The key file is PHP that fetch() includes, so the cached copy that
+     * OPcache holds is dropped. That reaches the OPcache of the running SAPI
+     * only: after a key is replaced from the command line (as the site's PHP
+     * user, see above), reset the site's OPcache where it runs with
+     * opcache.validate_timestamps=0.
      *
      * @param string $name key name
      * @param string $data key data, serialized to string if required
@@ -112,21 +138,8 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        if ($this->isTaken($file)) {
-            $stored = $this->writeInPlace($file, $data);
-        } else {
-            $temp = $this->writeTemporary($file, $data);
-            try {
-                $stored = null !== $temp && $this->publish($temp, $file);
-                if (!$stored && null !== $temp && $this->isTaken($file)) {
-                    // Another request made the file meanwhile: write it as before, so its
-                    // access mode decides, as for any key file that is there.
-                    $stored = $this->writeInPlace($file, $data);
-                }
-            } finally {
-                $this->discard($temp);
-            }
-        }
+        $stored = $this->replaceFile($file, $data);
+        // Also after a failure: a rename that failed late may have reached the file.
         $this->dropCachedCopy($file);
         if (!$stored) {
             trigger_error('Failed to write the key file for: ' . $name, E_USER_WARNING);
@@ -140,10 +153,22 @@ class FileStorage implements StorageInterface
      *
      * Several requests can find no key at the same moment and each bring one.
      * The first to finish stores its key; the others get false and their key
-     * is dropped, so a key that is already in use is never replaced. This
-     * relies on hard links. Where there are none (the file system has none, or
-     * PHP's link() is disabled), or a symbolic link stands in the key file's
-     * place, a later creator can still replace the key, as save() does.
+     * is dropped, so a key that is already in use is never replaced. Every
+     * creator publishes its key file while it holds the key's lock: with a
+     * hard link, which refuses a name that is taken, or where there are none
+     * (the file system has none, or PHP's link() is disabled) by moving it
+     * into place once, if the name is still free. Where the lock cannot be
+     * taken, a hard link still publishes, as it never replaces a key, and
+     * without one nothing is stored and the call returns false. The new file
+     * has mode 0600, as save() writes it. The lock file stays beside the key
+     * file once a key was created: removing it would let two requests hold
+     * two locks for one key.
+     *
+     * A symbolic link in the key file's place that points to a file counts as
+     * a stored key, which is kept; a link that points to no file is replaced
+     * by the key file while the key's lock is held, never written through.
+     * save() takes no lock: a key that it writes meanwhile can still be
+     * replaced by the next save().
      *
      * @param string $name key name
      * @param string $data key data, serialized to string if required
@@ -160,21 +185,22 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        if (is_link($file)) {
-            // A link an administrator set up is written through, as save() does.
-            if (file_exists($file)) {
-                return false;
-            }
-            $stored = $this->writeInPlace($file, $data);
-        } else {
-            $temp = $this->writeTemporary($file, $data);
-            try {
+        $temp = null;
+        try {
+            if ($this->isLink($file)) {
+                if (file_exists($file)) {
+                    return false;
+                }
+                $temp = $this->writeTemporary($file, $data);
+                $stored = null !== $temp && $this->replaceDanglingLink($temp, $file);
+            } else {
+                $temp = $this->writeTemporary($file, $data);
                 $stored = null !== $temp && $this->publish($temp, $file);
-            } finally {
-                $this->discard($temp);
             }
-            clearstatcache(true, $file);
+        } finally {
+            $this->discard($temp);
         }
+        clearstatcache(true, $file);
         if ($stored) {
             $this->dropCachedCopy($file);
         }
@@ -196,30 +222,29 @@ class FileStorage implements StorageInterface
      * return true. A key that is missing is stored as saveIfAbsent() stores it,
      * so a key that Basic::create() stores meanwhile is kept; a storage class
      * that extends this one with a save() but no saveIfAbsent() of its own is
-     * called through its save(), as Basic::create() calls it. With a symbolic
-     * link in the key file's place, a key stored meanwhile can still be
-     * replaced, as with saveIfAbsent().
+     * called through its save(), as Basic::create() calls it.
      *
      * Requests that check a key in different ways each keep only a key their
-     * own check accepts. $isIntact runs while the lock is held, so it must
-     * not call replaceIfDamaged() itself: for the same key it would wait for
-     * its own lock, and for another key it could wait for a request that in
-     * turn waits for this one.
+     * own check accepts. $isIntact runs while the lock is held. The lock is
+     * held by the process, so a call made from $isIntact for the same key
+     * does not wait for it; a call for another key can wait for a request
+     * that in turn waits for this one, so $isIntact must not make one.
+     * $isIntact must run synchronously: fibers of one process share the lock.
      *
-     * The damaged key is replaced through save(), which writes a key file that
-     * is there in place: it keeps its owner, group and access mode, and a
-     * read-only file is not replaced. A reader that finds the file half
-     * written refuses it, as it refuses any damaged file, and its own
-     * replacement waits for the lock.
+     * The damaged key is replaced through save(): the new key file has mode
+     * 0600, a read-only key file is not replaced, and a symbolic link in the
+     * key file's place is replaced by the key file. A reader finds the old
+     * file or the new one.
      *
      * The lock is a file beside the key file, named like it with ".lock" in
      * place of ".php". It stays there for the next replacement, holds nothing,
-     * and may be removed while no request is replacing the key. Where the lock
+     * and may be removed while no request is creating or replacing the key
+     * (saveIfAbsent() takes the same lock), none waiting for it either. Where the lock
      * cannot be taken (the lock file cannot be made, or the file system has no
      * locks), the key is checked and replaced without it, and two requests can
-     * then both replace the key, the later one winning. Only this method takes
-     * the lock: a key replaced with save() or removed with delete() while it
-     * runs can still be replaced.
+     * then both replace the key, the later one winning. A key replaced with
+     * save() or removed with delete() while this method runs can still be
+     * replaced, since they do not take the lock.
      *
      * OPcache can hold a copy of the damaged file after another request has
      * replaced it. The copy is dropped first; where OPcache cannot drop it
@@ -252,8 +277,9 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        $lock = $this->lock($file);
-        try {
+
+        // Without the lock as well: the check and the replacement then run unguarded.
+        return $this->underLock($file, function () use ($name, $data, $isIntact, $file): bool {
             // Looked at before the key is read: Basic::create() can store a key at any
             // moment, and a key read as missing must not be replaced once it is there.
             if (!$this->isTaken($file)) {
@@ -262,7 +288,7 @@ class FileStorage implements StorageInterface
             $intact = static fn ($key): bool => is_string($key) && '' !== $key
                 && (null === $isIntact || true === $isIntact($key));
             // The key as it is on disk now, not as a cached copy saw it before another
-            // request replaced it. A missing file gives a warning that carries its path.
+            // request replaced it.
             $this->dropCachedCopy($file);
             if ($intact($this->quietly(fn () => $this->fetch($name)))) {
                 return false;
@@ -280,9 +306,7 @@ class FileStorage implements StorageInterface
             }
 
             return $this->save($name, $data);
-        } finally {
-            $this->unlock($lock);
-        }
+        });
     }
 
     /**
@@ -367,16 +391,120 @@ class FileStorage implements StorageInterface
     }
 
     /**
-     * Take the lock that guards the replacement of a key, waiting for it
+     * Whether a symbolic link stands in the key file's place now
      *
      * @param string $file the key file
      *
-     * @return resource|null the open lock file, or null if the lock cannot be taken
+     * @return bool
+     *
+     * @phpstan-impure
      */
-    private function lock(string $file)
+    private function isLink(string $file): bool
+    {
+        clearstatcache(true, $file);
+
+        return is_link($file);
+    }
+
+    /**
+     * Whether a regular file is on disk where the key file, or the link in its place, points
+     *
+     * is_file() looks first, with its own warnings (an open_basedir refusal, say). With
+     * opcache.enable_file_override it answers from OPcache, also for a key file deleted
+     * since OPcache cached it, so a yes is confirmed with stat(), which asks the disk.
+     * Where disable_functions names one of them, the other decides alone; where it
+     * names both, no file is seen.
+     *
+     * @param string $file the key file
+     *
+     * @return bool
+     *
+     * @phpstan-impure
+     */
+    private function isFileOnDisk(string $file): bool
+    {
+        // A function named in disable_functions does not exist, and calling it throws.
+        $canLook = function_exists('is_file');
+        if ($canLook && !is_file($file)) {
+            return false;
+        }
+        if (!function_exists('stat')) {
+            return $canLook;
+        }
+        // stat() warns for a name that is free: the file is gone and OPcache holds a copy.
+        $stat = $this->quietly(static fn () => stat($file));
+
+        return is_array($stat) && 0100000 === ($stat['mode'] & 0170000);
+    }
+
+    /**
+     * Run a call while this process holds the lock that guards a key
+     *
+     * The lock is held by the process: a call made while it is held, through
+     * this storage or another one for the same directory, runs at once and does
+     * not wait for a lock it holds itself. flock() would make it wait, since a
+     * second handle on the lock file is a second lock.
+     *
+     * @template T
+     *
+     * @param string              $file the key file
+     * @param callable(bool): T   $call called with true when the lock is held, false when
+     *                                  it cannot be taken
+     *
+     * @return T what the call returned
+     */
+    private function underLock(string $file, callable $call)
     {
         $lockFile = substr($file, 0, -strlen('.php')) . '.lock';
+        if (isset(self::$heldLocks[$this->lockIdentity($lockFile)])) {
+            return $call(true);
+        }
+        $lock = $this->lock($lockFile);
+        if (null === $lock) {
+            return $call(false);
+        }
+        // taken after the open: the file exists now, whoever created it and in whichever case
+        $held = $this->lockIdentity($lockFile);
+        self::$heldLocks[$held] = true;
+        try {
+            return $call(true);
+        } finally {
+            unset(self::$heldLocks[$held]);
+            $this->unlock($lock);
+        }
+    }
 
+    /**
+     * The file a lock is held on, the same for every spelling of its path
+     *
+     * realpath() resolves the folder and any link, and gives the name on disk, so key names
+     * that differ only in case name one lock where file names ignore case ("Key" and "key"
+     * on Windows). A lock file that does not exist (none can be held on it) keeps its name.
+     *
+     * @param string $lockFile the lock file
+     *
+     * @return string the lock's identity in the held-lock list
+     */
+    private function lockIdentity(string $lockFile): string
+    {
+        $real = $this->quietly(static fn () => realpath($lockFile));
+        if (is_string($real)) {
+            return $real;
+        }
+        $directory = $this->quietly(static fn () => realpath(dirname($lockFile)));
+
+        return (is_string($directory) ? $directory : dirname($lockFile)) . '/' . basename($lockFile);
+    }
+
+    /**
+     * Take a lock file, waiting for it
+     *
+     * @param string $lockFile the lock file
+     *
+     * @return resource|null the open lock file, or null if the lock cannot be taken
+     */
+    private function lock(string $lockFile)
+    {
         // A function named in disable_functions does not exist, and calling it throws.
         if (!function_exists('flock') || !function_exists('fopen')) {
             return null;
@@ -403,18 +531,16 @@ class FileStorage implements StorageInterface
     /**
      * Release a lock that lock() took
      *
-     * @param resource|null $lock the open lock file
+     * @param resource $lock the open lock file
      *
      * @return void
      */
     private function unlock($lock): void
     {
-        if (null !== $lock) {
-            $this->quietly(static function () use ($lock): void {
-                flock($lock, LOCK_UN);
-                fclose($lock);
-            });
-        }
+        $this->quietly(static function () use ($lock): void {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        });
     }
 
     /**
@@ -463,18 +589,72 @@ class FileStorage implements StorageInterface
     }
 
     /**
-     * Write a key file in place, as save() always did
+     * Write a complete key file and move it over the key file, link or file, that is there
      *
-     * @param string $file the key file, or a symbolic link to it
+     * @param string $file the key file
      * @param string $data key data
      *
-     * @return bool true if the whole file was written
+     * @return bool true if the key file now holds the key
      */
-    private function writeInPlace(string $file, string $data): bool
+    private function replaceFile(string $file, string $data): bool
     {
-        $contents = $this->contents($data);
+        clearstatcache(true, $file);
+        // A rename replaces a read-only file on most systems, but the file says it must not change.
+        if (!is_link($file) && is_file($file) && !is_writable($file)) {
+            return false;
+        }
+        $temp = $this->writeTemporary($file, $data);
+        try {
+            return null !== $temp && $this->moveOver($temp, $file);
+        } finally {
+            $this->discard($temp);
+        }
+    }
 
-        return strlen($contents) === $this->quietly(static fn () => file_put_contents($file, $contents));
+    /**
+     * Rename a complete temporary file over the key file
+     *
+     * On Windows a rename over a file that another request has open fails for
+     * a moment, so it is tried a few times there. This replaces whatever is
+     * there: only a deliberate replacement uses it.
+     *
+     * @param string $temp the temporary file
+     * @param string $file the key file
+     *
+     * @return bool true if the temporary file now holds the key file's name
+     */
+    private function moveOver(string $temp, string $file): bool
+    {
+        // A function named in disable_functions does not exist: no attempt can succeed.
+        if (!function_exists('rename')) {
+            return false;
+        }
+        // Without usleep() (named in disable_functions) there is no pause to wait with: one attempt.
+        $attempts = '\\' === DIRECTORY_SEPARATOR && function_exists('usleep') ? 5 : 1;
+        for ($attempt = 1; $attempt <= $attempts; ++$attempt) {
+            if ($this->rename($temp, $file)) {
+                return true;
+            }
+            if ($attempt < $attempts) {
+                usleep(20000 * $attempt);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Rename a file once, without letting PHP's warning out
+     *
+     * @param string $from the file
+     * @param string $to   its new name
+     *
+     * @return bool true if renamed
+     */
+    private function rename(string $from, string $to): bool
+    {
+        // A function named in disable_functions does not exist, and calling it throws.
+        return function_exists('rename') && $this->quietly(static fn (): bool => rename($from, $to));
     }
 
     /**
@@ -503,6 +683,15 @@ class FileStorage implements StorageInterface
     /**
      * Give a complete temporary file the name of the key file, unless that name is taken
      *
+     * Both ways run under the key's lock when it can be taken, and a hard link
+     * refuses a name that is taken. Without hard links the file is renamed into
+     * place, once, only under the lock and only if the name is still free;
+     * without the lock only a hard link publishes. A creator that renames
+     * therefore cannot replace a key that another creator holding the lock
+     * publishes by hard link between its last look and its rename. A creator
+     * that could not take the lock still publishes by hard link, and one that
+     * does so in that moment has its key replaced by the rename.
+     *
      * @param string $temp the temporary file
      * @param string $file the key file
      *
@@ -510,17 +699,47 @@ class FileStorage implements StorageInterface
      */
     private function publish(string $temp, string $file): bool
     {
-        // A name another request took is an outcome here, not a fault.
-        return $this->quietly(function () use ($temp, $file): bool {
-            // link() refuses a name that is taken, where rename() would replace the file.
-            // A function named in disable_functions does not exist, and calling it throws.
-            if (function_exists('link') && link($temp, $file)) {
-                return true;
-            }
+        // A key that is there already needs no lock, and no lock file is made for it.
+        if ($this->isTaken($file)) {
+            return false;
+        }
 
-            // Without hard links: move the file into place, unless the name was taken meanwhile.
-            return !$this->isTaken($file) && rename($temp, $file);
-        });
+        return $this->underLock($file, fn (bool $locked): bool => $this->link($temp, $file)
+            || ($locked && !$this->isTaken($file) && $this->rename($temp, $file)));
+    }
+
+    /**
+     * Give a file a second name with a hard link, without letting PHP's warning out
+     *
+     * @param string $temp the file
+     * @param string $file the second name
+     *
+     * @return bool true if linked
+     */
+    private function link(string $temp, string $file): bool
+    {
+        // A name another request took is an outcome here, not a fault. A function named
+        // in disable_functions does not exist, and calling it throws.
+        return function_exists('link') && $this->quietly(static fn (): bool => link($temp, $file));
+    }
+
+    /**
+     * Rename a complete temporary file over a symbolic link that points to no file
+     *
+     * Only while the key's lock is held, and only if the link still points to
+     * no file: a key that another request stored meanwhile is kept.
+     *
+     * @param string $temp the temporary file
+     * @param string $file the key file, a link to no file when looked at
+     *
+     * @return bool true if the temporary file now holds the key file's name
+     */
+    private function replaceDanglingLink(string $temp, string $file): bool
+    {
+        return $this->underLock($file, fn (bool $locked): bool => $locked
+            && $this->isLink($file)
+            && !file_exists($file)
+            && $this->rename($temp, $file));
     }
 
     /**
@@ -537,19 +756,44 @@ class FileStorage implements StorageInterface
      */
     private function isTaken(string $file): bool
     {
+        // A function named in disable_functions does not exist, and calling it throws.
+        // Without lstat() the earlier look is used: a file or a link. It is right
+        // except where opcache.enable_file_override makes file_exists() answer for a
+        // deleted key file that OPcache still holds.
+        if (!function_exists('lstat')) {
+            return $this->isFile($file) || $this->isLink($file);
+        }
+
         // Another request can have made the file since PHP last looked.
         clearstatcache(true, $file);
 
-        return file_exists($file) || is_link($file);
+        // The entry itself, a link included, and from the disk: with
+        // opcache.enable_file_override, file_exists() says a deleted key file that
+        // OPcache still holds is there. lstat() warns for a name that is free.
+        return false !== $this->quietly(static fn () => lstat($file));
     }
 
     /**
      * Write the contents of a key file under a temporary name beside it
      *
-     * The file is created as a key file always was, with the access mode the
-     * process gives new files. Its name ends in ".php" as the key file's does: a
-     * web server that serves this directory runs such a file and shows nothing,
-     * where it would send a file of another type as text.
+     * The file is made in the storage directory as its real path gives it,
+     * never anywhere else: a directory that does not resolve gives no file.
+     * It is created new (a name that is taken, a symbolic link included, is
+     * refused) and, where PHP runs one request per process, owner-only from
+     * the start: the umask is narrowed to 0077 while it is created, so no
+     * other user can open it before its mode is set. The umask belongs to the
+     * process, and on a thread-safe build (PHP_ZTS) requests can run as
+     * threads of one process, where changing it would reach the others; there
+     * it is left alone. That constant says how PHP was built, not how the
+     * server runs it, so a thread-safe build that runs one request per process
+     * goes without the narrowing as well. On Windows the umask is left alone
+     * too: it does not decide who may open a file there (the access list the
+     * file inherits from the directory does). Where the umask is left alone,
+     * or umask() is disabled, the file is created under the process umask.
+     * Mode 0600 is then set before any key byte is written, and a mode that
+     * cannot be set gives no file. Its name ends in ".php" as the key
+     * file's does: a web server that serves this directory runs such a file
+     * and shows nothing, where it would send a file of another type as text.
      *
      * @param string $file the key file
      * @param string $data key data
@@ -558,20 +802,43 @@ class FileStorage implements StorageInterface
      */
     private function writeTemporary(string $file, string $data): ?string
     {
+        // A function named in disable_functions does not exist, and calling it throws.
+        if (!function_exists('fopen') || !function_exists('fwrite')) {
+            return null;
+        }
+        $directory = $this->quietly(static fn () => realpath(dirname($file)));
+        if (!is_string($directory) || !is_dir($directory)) {
+            return null;
+        }
         $contents = $this->contents($data);
         // Short and of one length, whatever the key name: no key file is named like this.
-        $temp = dirname($file) . '/' . bin2hex(random_bytes(8)) . '-key.tmp.php';
+        $temp = $directory . '/' . bin2hex(random_bytes(8)) . '-key.tmp.php';
 
         $created = false;
         $complete = false;
         try {
             $complete = $this->quietly(static function () use ($temp, $contents, &$created): bool {
-                $handle = fopen($temp, 'x');
+                // Not on Windows, where the umask protects nothing, and not on a thread-safe
+                // build, where other requests can share the process. A function named in
+                // disable_functions does not exist, and calling it throws.
+                $umask = ('\\' !== DIRECTORY_SEPARATOR && !PHP_ZTS && function_exists('umask')) ? umask(0077) : null;
+                try {
+                    $handle = fopen($temp, 'x');
+                } finally {
+                    if (null !== $umask) {
+                        umask($umask);
+                    }
+                }
                 if (false === $handle) {
                     return false;
                 }
                 $created = true;
                 try {
+                    // Owner-only before the first key byte; a mode that cannot be set fails the
+                    // write. A function named in disable_functions does not exist.
+                    if (!function_exists('chmod') || !chmod($temp, 0600)) {
+                        return false;
+                    }
                     $written = fwrite($handle, $contents);
 
                     // fclose() reports no failure of its own; fsync() makes a file system that
@@ -601,7 +868,11 @@ class FileStorage implements StorageInterface
      */
     private function discard(?string $temp): void
     {
-        if (null !== $temp && is_file($temp) && !$this->quietly(static fn () => unlink($temp))) {
+        // A function named in disable_functions does not exist, and calling it throws.
+        if (
+            null !== $temp && is_file($temp)
+            && (!function_exists('unlink') || !$this->quietly(static fn () => unlink($temp)))
+        ) {
             // A copy of the key stays beside the key file. It is a .php file, which a web
             // server runs and shows nothing for, but an administrator should remove it.
             trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
@@ -611,13 +882,16 @@ class FileStorage implements StorageInterface
     /**
      * Fetch key data by name
      *
-     * A key file holds a string that is not empty. A file that gives anything
-     * else is no key: an empty file, which an interrupted write can leave
-     * behind, is included as int 1, and that must not be read as the key "1". A
-     * file cut off inside the key does not parse, and a file whose code throws
-     * an Error as it runs gives no key either. When such a read came from a
-     * copy that OPcache holds, the copy is dropped and the file read once more,
-     * since the file itself can have been repaired meanwhile.
+     * A key that is not there gives false without a warning: no file, or a
+     * symbolic link to no file. A key file holds a string that is not empty.
+     * A file that gives anything else is no key: an empty file, which an
+     * interrupted write can leave behind, is included as int 1, and that must
+     * not be read as the key "1". A file cut off inside the key does not
+     * parse, and a file whose code throws an Error as it runs gives no key
+     * either. When such a read came from a copy that OPcache holds, the copy
+     * is dropped and the file read once more, since the file itself can have
+     * been repaired meanwhile. A file deleted between the look and the read
+     * still raises PHP's warning.
      *
      * @param string $name key name
      *
@@ -649,6 +923,10 @@ class FileStorage implements StorageInterface
      */
     private function includeKey(string $file)
     {
+        clearstatcache(true, $file);
+        if (!$this->isFileOnDisk($file)) {
+            return false;
+        }
         $level = ob_get_level();
         ob_start();
         try {
@@ -684,11 +962,17 @@ class FileStorage implements StorageInterface
     /**
      * Delete a key
      *
-     * A copy of the file that OPcache holds is dropped as well: with
-     * opcache.enable_file_override, exists() would find it and report the
-     * deleted key as still there. It is dropped before the file goes, while
-     * OPcache can still resolve its path, and again after, in case another
-     * request read the file in between.
+     * A key that is not there gives false without a warning; one that PHP can
+     * see but cannot remove gives false and an E_USER_WARNING that names the
+     * key, not the path (in a folder PHP may not search, the key is not seen
+     * and the call gives false alone). A symbolic link
+     * in the key file's place is removed, also one that points to no file,
+     * which would otherwise stand in the way of the next key; the file it
+     * points to is left as it was. A copy of the file that OPcache holds is
+     * dropped as well: with opcache.enable_file_override, exists() would find
+     * it and report the deleted key as still there. It is dropped before the
+     * file goes, while OPcache can still resolve its path, and again after, in
+     * case another request read the file in between.
      *
      * @param string $name key name
      *
@@ -697,9 +981,19 @@ class FileStorage implements StorageInterface
     public function delete($name)
     {
         $file = $this->fileName($name);
+        // Also for a key file that is gone: OPcache can still hold a copy of it.
         $this->dropCachedCopy($file);
+        if (!$this->isTaken($file)) {
+            return false;
+        }
         try {
-            return unlink($file);
+            $deleted = function_exists('unlink') && $this->quietly(static fn (): bool => unlink($file));
+            if (!$deleted && $this->isTaken($file)) {
+                // unlink()'s own warning, suppressed above, names the full path
+                trigger_error('Failed to delete the key file for: ' . $name, E_USER_WARNING);
+            }
+
+            return $deleted;
         } finally {
             $this->dropCachedCopy($file);
         }

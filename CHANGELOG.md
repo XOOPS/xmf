@@ -1,6 +1,50 @@
 # XMF ChangeLog
 
-## [Unreleased]
+## [1.4.0] - 2026-12-12
+
+### Bug Fixes
+* `Key\FileStorage::save()` replaces a key file by writing the new key in full to a file beside it and renaming that file over the key file, so a reader finds the old key or the new one and a write that fails leaves the old key as it was. A key file that is already there was written in place, where a failed write could leave it damaged. A key file that is read-only is still not replaced. The temporary file is created in the real path of the key folder; where that path cannot be resolved, nothing is written
+* `Key\FileStorage::fetch()` returns `false` without a warning for a key that does not exist (also a link to no file, and a key file deleted while OPcache, with `opcache.enable_file_override`, still holds a copy, where `stat()` is not disabled); the warning of the failed include reached the site's error handler. A key file that exists is read as before
+* `Key\FileStorage::delete()` returns `false` without a warning for a key that does not exist, and removes a symbolic link that points to no file, which blocked the next creation of that key. Deleting a key that is a link removes the link, never the file it points to. A key that PHP can see but cannot remove gives `false` and a warning that names the key, not the file's path
+* `Key\FileStorage` holds the system secret (the prefix of every key file name) to the characters a key name may have, and throws `\InvalidArgumentException` from every method, `saveIfAbsent()` and `replaceIfDamaged()` included, for a secret with any other character, so a constructor argument cannot carry a path
+* `IPAddress::sameSubnet()` returns `false` for a net mask that is not a whole number from 0 to 32 (IPv4) or 0 to 128 (IPv6), given as an int or as a string of digits (surrounding spaces are ignored, so Protector's `24 / 56` setting still works); a value such as `1.5`, `24abc` or `2e1` was read as a number, and the IPv6 mask is passed to `strncmp()` as an int
+* `Request::getMethod()` returns `''` without a warning when `REQUEST_METHOD` is missing (a command-line run) or is not a string, and the `METHOD` hash of `getVar()`, `hasVar()` and `setVar()` uses it
+* `Request::getVar()` and the typed getters return the default for an array posted where a single value is expected: `getInt()` read such an array as `0` and `getString()` as `'Array'`, each with a PHP warning. The `ARRAY` and `NONE` types still return the array
+* `Request::getHeader()` finds `Content-Type` and `Content-Length` where the server passes them as `CONTENT_TYPE` and `CONTENT_LENGTH`, without the `HTTP_` prefix, when `apache_request_headers()` is not available
+* `Metagen::assignKeywords()` and `assignDescription()` assign the template variable `xoops_meta_keywords` or `xoops_meta_description`, which the theme reads, when no theme object exists yet, and `assignTitle()` and the others assign nothing when there is no template object; each call ended the request with an error there
+* `Metagen::generateDescription()` adds the ellipsis only when text was cut off
+* `Metagen::html2text()` turns `&iexcl;`, `&cent;`, `&pound;` and `&copy;` into UTF-8 characters; it wrote single Latin-1 bytes, which are invalid UTF-8
+* `Module\Helper\GenericHelper` takes `$xoopsModuleConfig` as the current module's options only when it is an array, and reads them from the database otherwise: core leaves it unset for a module without options of its own, such as the system module, and the helper took that as the options. A module that does not exist has no options, so `getConfig()` returns the default; it ended the request with an error
+* `Yaml::read()` returns `false` for a file name that is not a non-empty string; an array or an object made it end the request with a `TypeError`
+* `Highlighter::apply()` never highlights inside a character reference or across its edge: searching `a &amp; b` for `amp` gave `a &<mark>amp</mark>; b`, a broken entity
+* `Language::load()` loads a file only where it, or the folder it would be in, really exists inside the selected language folder: a path with a parent segment or a stream marker is refused and a link that leads to no file is not followed. The released loader checked a resolved file against the site root only
+* `Module\Helper\Permission::getItemIds()` returns `[]` for an empty group list; core builds no group condition for it and returned every item
+* `Database\TableLoad::extractRows()` returns `false` when the query fails, when reading the rows stops with a database error, or when the database throws, and frees the result in every case; it returned the rows read so far, or `[]`. `saveTableToYamlFile()` then returns `false` and leaves the file as it was, instead of writing an incomplete or empty export over it
+
+### Changed
+* XMF requires `ext-mbstring` in `composer.json`, which `Highlighter::applyPlainText()` uses: PHP's `mbstring` extension, or a package that provides it, such as `symfony/polyfill-mbstring`. Composer no longer installs XMF where neither is present
+* `Key\FileStorage` writes every key file with mode 0600 (readable and writable by its owner only), and sets that mode on the temporary file before the first key byte goes in; where the mode cannot be set, nothing is written and the method returns `false`. A key file used to get the mode of any new file, and a replaced one kept its owner, group and mode; the new file belongs to the user PHP runs as. Outside Windows, replace a key as the user the site's PHP runs as (the PHP-FPM pool's user, or the web server's under mod_php): a key replaced from another account (a command-line one, say) can no longer be read by the site, unless its PHP runs as root. On Windows `chmod()` sets only the read-only attribute: who may read the file is decided by the access list it inherits from the folder. Outside Windows, on a PHP build that is not thread-safe, the temporary file is created owner-only (the umask is narrowed around its creation)
+* `Key\FileStorage::save()` and `replaceIfDamaged()` replace a symbolic link in a key file's place by the key file itself, and `saveIfAbsent()` does so for a link that points to no file; the key is never written to where the link points, and the link's target is left as it was. A site whose administrator replaced a key file by a link to a file elsewhere gets a plain key file in its place on the next write, and the file the link pointed to no longer changes
+* `Key\FileStorage::saveIfAbsent()`, and so `Key\Basic::create()` and `Jwt\KeyFactory::build()`, takes a lock on the key while it creates the key file, when it can, as `replaceIfDamaged()` already does for a repair. Where a lock was taken, an empty lock file is left beside the key file, named like it with `.lock` in place of `.php`. The file holds nothing and must not be removed: a lock file deleted while a request holds it lets a second request take a second lock on the same key, and both can then write it. A XOOPS site has one such file per key in `xoops_data/data` (for example `…-key-cacheid.lock` beside `…-key-cacheid.php`)
+* `Key\FileStorage::saveIfAbsent()` without hard links moves the new key file into place only while it holds the key's lock, and only if no key file has appeared meanwhile; with neither hard links nor a lock it stores nothing and returns `false`. Before, the last of several concurrent requests won there
+* `Key\FileStorage::save()` on Windows tries the rename up to five times with short pauses when another process has the key file open; `saveIfAbsent()` never tries a second time, and none of them waits when `rename()` is disabled
+* `I18n\Translator::t()` no longer looks up a label followed by a line feed as a constant name
+* `Language::load()` resolves the requested file and its English fallback with `I18n\Security\PathGuard` under the language folder, and returns `false` for a name, domain or language that is not a string or that would leave that folder; a domain may not hold `..` or a path separator
+* `Language::load()` returns `false` for a name that holds a NUL byte; it threw `\InvalidArgumentException`
+* `Module\Helper\Permission::savePermissionForItem()` replaces the grants through `Permissions\GroupPermissionSynchronizer`: when the current grants cannot be read nothing is written, and when a new grant cannot be saved it tries to put the previous ones back. It returns `true` only when the requested grants are in place or already were, where it always returned `true`; it returns `false` when the current grants cannot be read, when the item's lock is not granted within 10 seconds, when the grants cannot be removed, when the previous grants were put back, and when putting them back failed too (the item may then lack grants, or still hold ones this call added). It returns `false` for a module id below 1 or an empty permission name, and throws `\InvalidArgumentException` for a negative item id or a permission name of only spaces; a null or non-numeric item id is still read as item 0. The permission name is trimmed with PHP's `trim()` (spaces, tabs, line breaks, vertical tabs and NUL bytes) before the grants are read, so `' view'` reads and replaces the `'view'` grants. It no longer calls `deletePermissionForItem()`, so a subclass that overrides that method is bypassed
+* `Request::get()` with the `METHOD` hash uses `getMethod()`, as `getVar()`, `hasVar()` and `setVar()` do: when `REQUEST_METHOD` is missing or not a string it returns the `$_REQUEST` values without a warning
+* `IPAddress::sameSubnet()` returns `false` for a `null` net mask, which matched every address (IPv4 and IPv6), and for a float mask, also a whole one such as `24.0`, which worked as 24
+* `Database\TableLoad::extractRows()` returns `false` where it returned the rows read so far or `[]` (see Bug Fixes): a caller that uses the result as an array must check for `false` first. `saveTableToYamlFile()` returns `false` in those cases, where it wrote the incomplete rows and returned `true`: a caller must check its result before it relies on the file
+
+### Added
+* `Request::getStrictInt($name, $default = null, $hash = 'default')`: the value only when it is a canonical decimal integer (`-?(0|[1-9][0-9]*)`), not trimmed or converted; anything else gives the default
+* `Request::resetHeaders()`: clears the request headers that `getHeader()` read and keeps, for long-running workers and tests that change `$_SERVER`
+* `Highlighter::applyPlainText($words, $body, $pre = '<mark>', $post = '</mark>')`: highlights terms in plain text and returns escaped HTML. The terms are matched in the raw text and every piece is escaped afterwards, so a term never matches inside an entity or markup the escaping produces; matching ignores case, where terms start at the same position the longest wins (a match that starts earlier is kept even when a longer term starts inside it), and at most the 32 longest distinct terms are used. A string of terms is split at ASCII white space. In text that is not valid UTF-8, case is ignored for ASCII letters only, and a match never splits a valid character
+* `I18n\Security\PathGuard` and `I18n\Security\PathException`: checks language, module and domain names and resolves a relative path inside a folder, refusing NUL bytes, stream markers, parent segments, Windows device names, a link to no file and paths that leave the folder, also through a link
+* `I18n\Catalog\ConstantTier`: tells whether a key is a language constant name (`KEY_PATTERN`) and returns its value when it is defined
+* `I18n\Translator::keyFor($label, $moduleDirname)`: the `_MI_<MODULE>_…` constant whose value is a label that a module manifest evaluated, so an installer can store the key instead of the translated text; when several constants match, the one ending in `_NAME` is returned if exactly one does, otherwise the label, which is also returned when none matches
+* `Permissions\GroupPermissionSynchronizer` with `synchronize()` and `synchronizeWithOutcome()` (the outcomes `UNCHANGED`, `REPLACED`, `READ_FAILED`, `LOCK_TIMEOUT`, `NOT_REMOVED`, `RESTORED`, `RESTORE_FAILED`), the `Permissions\GroupPermissionGateway` interface, `Permissions\CoreGroupPermissionGateway` for core's group permission handler, with an item lock (`withItemLock()`, a named database lock), and `Permissions\PermissionReadException`, which `CoreGroupPermissionGateway` throws when core's permission handler does not return a list. The synchronizer and `CoreGroupPermissionGateway` trim the permission name with PHP's `trim()` in every read and write. The synchronizer reads the current grants first and writes nothing when that read fails; it then adds the missing grants, deletes all of the item's grants and adds the requested ones, and tries to put the previous grants back when a write fails (best effort: see `synchronizeWithOutcome()`). A handler without a database connection is read through its own `getGroupIds()` and `getObjects()`, and must throw, or return no list (`false`, say), for a failed read: an empty list is taken as no grants. Between the delete and the second add, a reader sees no grants for the item: the item lock keeps out only other writers that take it
+* `Module\Helper\Permission::checkPermissionForGroups($gperm_name, $gperm_itemid, $groups)`: checks a permission for the given groups instead of the current user's; the admin group passes, entries that are not positive integers are dropped, and an empty list gives `false`
 
 ## [1.3.4-RC6] - 2026-12-02
 
@@ -151,7 +195,6 @@
 ### Changed
 * Wrapped YAML files now use `<?php __halt_compiler(); ?>` instead of `<?php /* */ ?>` format; `loadWrapped()` reads both old and new formats transparently
 * Replace `header('HTTP/1.0 404 Not Found')` with `http_response_code(404); exit;` in all directory index guards
-* Fix duplicate `tools:` key in `.coderabbit.yaml` causing parse failure
 
 ## [1.3.0-beta1] - 2026-02-22
 
@@ -187,7 +230,6 @@
 * Add Qodana static analysis workflow (`qodana.yml`) pinned to `jetbrains/qodana-php:2025.2`
 * Add Dependabot configuration for Composer and GitHub Actions updates
 * Add Renovate configuration with auto-merge for patch updates and stability windows
-* Add CodeRabbit AI code review configuration (`.coderabbit.yaml`)
 * Add Codecov coverage upload to CI workflow
 * Skip PHPStan on PHP 7.4/8.0 (baseline uses PHPStan 2.x format, incompatible with PHPStan 1.x)
 * Fix PHP version comparison in CI from lexicographic `>= '8.1'` to explicit `!= '7.4' && != '8.0'`
@@ -283,7 +325,6 @@
 * Add `composer baseline` script with backup/restore safety for PHPStan baseline regeneration
 * Update `.gitignore` to exclude `build/` directory (coverage output)
 * Update `.gitattributes` with export-ignore for PHPStan, PHPUnit, and stub files
-* Add GitHub Copilot custom instructions (`.github/copilot-instructions.md`) and reusable XOOPS template
 
 ### Tests
 * Add unit tests for `Request::setVar()` ENV and SERVER branches
