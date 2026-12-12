@@ -90,6 +90,16 @@ class XoopsDatabase
     public function errno() {}
 }
 
+abstract class XoopsMySQLDatabase extends XoopsDatabase
+{
+    /**
+     * @param mixed $result
+     * @return bool
+     * @phpstan-assert-if-true \mysqli_result $result
+     */
+    public function isResultSet($result) {}
+}
+
 class XoopsDatabaseFactory
 {
     /**

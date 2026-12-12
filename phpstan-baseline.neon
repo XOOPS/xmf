@@ -1447,7 +1447,7 @@ parameters:
 			path: src/Module/Helper/Permission.php
 
 		-
-			message: '#^Property Xmf\\Module\\Helper\\Permission\:\:\$permissionHandler \(XoopsGrouppermHandler\) does not accept XoopsObjectHandler\|false\.$#'
+			message: '#^Property Xmf\\Module\\Helper\\Permission\:\:\$permissionHandler \(XoopsGroupPermHandler\) does not accept XoopsObjectHandler\|false\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/Module/Helper/Permission.php

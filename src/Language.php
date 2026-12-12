@@ -12,6 +12,9 @@
 
 namespace Xmf;
 
+use Xmf\I18n\Security\PathException;
+use Xmf\I18n\Security\PathGuard;
+
 /**
  * Language
  *
@@ -61,13 +64,62 @@ class Language
             trigger_error('XOOPS_ROOT_PATH is not defined', E_USER_WARNING);
             return false;
         }
-        $path = \XOOPS_ROOT_PATH . '/' . ((empty($domain) || 'global' === $domain) ? ''
-            : "modules/{$domain}/") . 'language';
-        if (!$ret = static::loadFile("{$path}/{$language}/{$name}.php")) {
-            $ret = static::loadFile("{$path}/english/{$name}.php");
+        $files = self::resolveFiles($name, $domain, $language);
+        foreach ($files as $file) {
+            if (static::loadFile($file)) {
+                return true;
+            }
         }
 
-        return $ret;
+        return false;
+    }
+
+    /**
+     * Resolve the requested and fallback files under the language root.
+     * A missing directory skips that candidate. An unsafe requested path refuses the request;
+     * an English fallback that is unsafe (a link out of the folder) is skipped on its own.
+     *
+     * @param mixed $name
+     * @param mixed $domain
+     * @param mixed $language
+     * @return list<string>
+     */
+    private static function resolveFiles($name, $domain, $language)
+    {
+        if (null === $domain || false === $domain) {
+            $domain = '';
+        }
+        if (!is_string($name) || !is_string($language) || !is_string($domain) || !defined('XOOPS_ROOT_PATH')) {
+            return [];
+        }
+        $path = \XOOPS_ROOT_PATH . '/' . (('' === $domain || '0' === $domain || 'global' === $domain) ? ''
+            : "modules/{$domain}/") . 'language';
+        if (str_contains($path, "\0") || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
+            return [];
+        }
+        $files = [];
+        foreach ([$language, 'english'] as $index => $locale) {
+            try {
+                $relative = str_replace('\\', '/', "{$locale}/{$name}.php");
+                // Validate the full spelling even if an earlier directory is missing.
+                PathGuard::canonicalize($relative);
+                $offset = 0;
+                while (false !== ($slash = strpos($relative, '/', $offset))) {
+                    $offset = $slash + 1;
+                    $dir = PathGuard::resolve($path, substr($relative, 0, $offset));
+                    if (!is_dir($dir)) {
+                        continue 2;
+                    }
+                }
+                $files[] = PathGuard::resolve($path, $relative);
+            } catch (PathException $e) {
+                if (0 === $index) {
+                    return [];
+                }
+            }
+        }
+
+        return $files;
     }
 
     /**
