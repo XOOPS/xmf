@@ -78,7 +78,7 @@ class FileStorage implements StorageInterface
         if ((!is_string($name) && !is_int($name)) || 1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $name)) {
             throw new \InvalidArgumentException('Invalid key name');
         }
-        if (1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $this->systemSecret)) {
+        if ('' !== $this->systemSecret && 1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $this->systemSecret)) {
             throw new \InvalidArgumentException('Invalid system secret');
         }
 
@@ -189,19 +189,23 @@ class FileStorage implements StorageInterface
         }
         $file = $this->fileName($name);
         $temp = null;
+        $renamed = false;
         try {
             if ($this->isLink($file)) {
                 if (file_exists($file)) {
                     return false;
                 }
                 $temp = $this->writeTemporary($file, $data);
-                $stored = null !== $temp && $this->replaceDanglingLink($temp, $file);
+                $renamed = null !== $temp && $this->replaceDanglingLink($temp, $file);
+                $stored = $renamed;
             } else {
                 $temp = $this->writeTemporary($file, $data);
-                $stored = null !== $temp && $this->publish($temp, $file);
+                $stored = null !== $temp && $this->publish($temp, $file, $renamed);
             }
         } finally {
-            $this->discard($temp);
+            if (!$renamed) {
+                $this->discard($temp);
+            }
         }
         clearstatcache(true, $file);
         if ($stored) {
@@ -419,7 +423,7 @@ class FileStorage implements StorageInterface
      * both, no file is seen, unless $blind is given: then file_exists() decides, and where
      * it is disabled as well, $blind is the answer.
      *
-     * @param string    $file  the key file, or a temporary file beside it
+     * @param string    $file  the key file or a temporary file beside it
      * @param bool|null $blind for a write: the answer when nothing can look
      *
      * @return bool
@@ -614,10 +618,23 @@ class FileStorage implements StorageInterface
             return false;
         }
         $temp = $this->writeTemporary($file, $data);
+        if (null === $temp) {
+            return false;
+        }
+        $renamed = false;
         try {
-            return null !== $temp && $this->moveOver($temp, $file);
+            // After rename the key path can no longer identify the old link target.
+            if ($this->isLink($file)) {
+                $this->dropCachedCopy($file);
+            }
+
+            $renamed = $this->moveOver($temp, $file);
+
+            return $renamed;
         } finally {
-            $this->discard($temp);
+            if (!$renamed) {
+                $this->discard($temp);
+            }
         }
     }
 
@@ -702,20 +719,27 @@ class FileStorage implements StorageInterface
      * that could not take the lock still publishes by hard link, and one that
      * does so in that moment has its key replaced by the rename.
      *
-     * @param string $temp the temporary file
-     * @param string $file the key file
+     * @param string $temp    the temporary file
+     * @param string $file    the key file
+     * @param bool   $renamed set when publication consumed the temporary name
      *
      * @return bool true if the temporary file now holds the key file's name
      */
-    private function publish(string $temp, string $file): bool
+    private function publish(string $temp, string $file, bool &$renamed): bool
     {
         // A key that is there already needs no lock, and no lock file is made for it.
         if ($this->isTaken($file)) {
             return false;
         }
 
-        return $this->underLock($file, fn (bool $locked): bool => $this->link($temp, $file)
-            || ($locked && !$this->isTaken($file) && $this->rename($temp, $file)));
+        return $this->underLock($file, function (bool $locked) use ($temp, $file, &$renamed): bool {
+            if ($this->link($temp, $file)) {
+                return true;
+            }
+            $renamed = $locked && !$this->isTaken($file) && $this->rename($temp, $file);
+
+            return $renamed;
+        });
     }
 
     /**
@@ -870,7 +894,7 @@ class FileStorage implements StorageInterface
     }
 
     /**
-     * Remove a temporary file, if it is (still) there
+     * Remove a temporary name this write created and did not consume by rename
      *
      * @param string|null $temp the temporary file
      *
@@ -878,11 +902,13 @@ class FileStorage implements StorageInterface
      */
     private function discard(?string $temp): void
     {
-        // A function named in disable_functions does not exist, and calling it throws.
-        if (
-            null !== $temp && $this->isFileOnDisk($temp, false)
-            && (!function_exists('unlink') || !$this->quietly(static fn () => unlink($temp)))
-        ) {
+        if (null === $temp || (function_exists('unlink') && $this->quietly(static fn () => unlink($temp)))) {
+            return;
+        }
+        // Another process may already have removed it. If no probe is available,
+        // report the failed cleanup rather than assuming the file is gone.
+        clearstatcache(true, $temp);
+        if ($this->isFileOnDisk($temp, true)) {
             // A copy of the key stays beside the key file. It is a .php file, which a web
             // server runs and shows nothing for, but an administrator should remove it.
             trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
@@ -970,6 +996,34 @@ class FileStorage implements StorageInterface
     }
 
     /**
+     * Windows directory links need rmdir() even when dangling. Junctions
+     * have mode zero like other reparse points. Confirm that the final
+     * component redirects before allowing rmdir() near a directory.
+     */
+    private function isWindowsLink(string $file): bool
+    {
+        clearstatcache(true, $file);
+        if (function_exists('is_link') && is_link($file)) {
+            return true;
+        }
+        $entry = function_exists('lstat') ? $this->quietly(static fn () => lstat($file)) : false;
+        if (!is_array($entry) || 0 !== $entry['mode'] || !function_exists('realpath')) {
+            return false;
+        }
+        $parent = realpath(dirname($file));
+        if (false === $parent) {
+            return false;
+        }
+        try {
+            $target = (new \SplFileInfo($file))->getLinkTarget();
+        } catch (\RuntimeException) {
+            return false;
+        }
+
+        return 0 !== strcasecmp(str_replace('/', '\\', $target), rtrim($parent, '\\') . '\\' . basename($file));
+    }
+
+    /**
      * Delete a key
      *
      * A key that is not there gives false without a warning; one that PHP can
@@ -998,6 +1052,9 @@ class FileStorage implements StorageInterface
         }
         try {
             $deleted = function_exists('unlink') && $this->quietly(static fn (): bool => unlink($file));
+            if (!$deleted && '\\' === DIRECTORY_SEPARATOR && function_exists('rmdir') && $this->isWindowsLink($file)) {
+                $deleted = $this->quietly(static fn (): bool => rmdir($file));
+            }
             if (!$deleted && $this->isTaken($file)) {
                 // unlink()'s own warning, suppressed above, names the full path
                 trigger_error('Failed to delete the key file for: ' . $name, E_USER_WARNING);

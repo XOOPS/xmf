@@ -1057,24 +1057,125 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('', @$secret(new FileStorage($this->storageDir . '/missing', 'fubar')), 'no storage, no secret');
     }
 
-    // ---- cache --------------------------------------------------------------
-    // Covered by FileStorageTest's testNoStaleOpcacheCopyOfAKeyFileIsServed and the two stale-copy tests.
+    public function testWindowsDirectoryLinks(): void
+    {
+        if ('\\' !== DIRECTORY_SEPARATOR || !function_exists('proc_open')) {
+            $this->markTestSkipped('Creating a Windows junction requires proc_open().');
+        }
+        $file = $this->keyFile('junction');
+        $target = $this->storageRoot . '/target';
+        $this->assertTrue(mkdir($target));
+        foreach ([false, true] as $dangling) {
+            // Junctions need no symbolic-link privilege. Both names are fixed
+            // relative to the private test directory.
+            $process = proc_open(
+                'cmd.exe /d /c mklink /J keys\fubar-key-junction.php target',
+                [1 => ['file', 'NUL', 'w'], 2 => ['file', $this->storageRoot . '/junction.err', 'w']],
+                $pipes,
+                $this->storageRoot,
+                null,
+                ['bypass_shell' => true]
+            );
+            if (!is_resource($process) || 0 !== proc_close($process)) {
+                $this->markTestSkipped('Cannot create junction: ' . file_get_contents($this->storageRoot . '/junction.err'));
+            }
+            try {
+                if ($dangling) {
+                    $this->assertTrue(rmdir($target));
+                }
+                $this->assertContains(basename($file), $this->storedFiles());
+                $this->assertSame([true, []], $this->underThrowingHandler(fn () => $this->object->delete('junction')));
+                $this->assertNotContains(basename($file), $this->storedFiles());
+                if (!$dangling) {
+                    $this->assertDirectoryExists($target);
+                }
+            } finally {
+                if (in_array(basename($file), $this->storedFiles(), true)) {
+                    rmdir($file);
+                }
+            }
+        }
+        $this->assertTrue(mkdir($file));
+        $this->assertFalse($this->underThrowingHandler(fn () => $this->object->delete('junction'))[0]);
+        $this->assertDirectoryExists($file);
+    }
+
+    public function testDeleteWithoutLinkProbe(): void
+    {
+        $this->assertTrue($this->object->save('old', 'kept'));
+        $result = $this->withDisabled('is_link,unlink', ['delete' => "\$storage->delete('old')"]);
+        $this->assertSame([false, [[E_USER_WARNING, 'Failed to delete the key file for: old']]], $result['delete']);
+        $this->assertSame('kept', $this->object->fetch('old'));
+    }
+    public function testWindowsDirectorySymlinks(): void
+    {
+        if ('\\' !== DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows directory links require rmdir().');
+        }
+        $target = $this->storageRoot . '/target';
+        $this->assertTrue(mkdir($target));
+        foreach ([false, true] as $dangling) {
+            $file = $this->keyFile();
+            $this->symlinkOrSkip($target, $file);
+            try {
+                if ($dangling) {
+                    $this->assertTrue(rmdir($target));
+                }
+                $this->assertTrue($this->object->delete($this->testKey));
+                $this->assertFalse(is_link($file));
+                if (!$dangling) {
+                    $this->assertDirectoryExists($target);
+                }
+            } finally {
+                if (is_link($file)) {
+                    rmdir($file);
+                }
+            }
+        }
+    }
 
     // ---- OPcache ---------------------------------------------------------
 
-    /**
-     * A key file deleted behind the storage's back, which OPcache still holds, is
-     * neither served by fetch(), nor taken for a stored key, nor served after delete(). With
-     * opcache.enable_file_override, file_exists() and is_file() answer from the cache for
-     * such a file; the storage asks the disk instead (stat(), lstat()), and
-     * delete() drops the cached copy also when the file is gone, as delete() did before.
-     */
-    public function testAKeyFileGoneBehindTheStoragesBackIsNotServedFromTheCache()
+    public function testRotateCachedSymlink(): void
+    {
+        $php = $this->opcacheOptions();
+        $target = $this->keyFile('target');
+        $this->assertTrue($this->object->save('target', 'old'));
+        touch($target, time() - 60);
+        $this->symlinkOrSkip($target, $this->keyFile('alias'));
+        // Some builds also invalidate the target during rename. Check the last
+        // point at which the link is guaranteed to resolve to the old file.
+        $probe = $this->storageRoot . '/before-rename.php';
+        file_put_contents($probe, <<<'PHP'
+            <?php
+            namespace Xmf\Key;
+            function rename(string $from, string $to): bool
+            {
+                $GLOBALS['stale'] = opcache_is_script_cached(realpath($to));
+                return \rename($from, $to);
+            }
+            PHP);
+        $result = $this->finishPhp($this->startPhp('require ' . var_export($probe, true) . ';' . <<<'PHP'
+            $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, 'alias');
+            $old = $storage->fetch('alias');
+            $target = realpath($file);
+            $cached = opcache_is_script_cached($target);
+            $saved = $storage->save('alias', 'new');
+            echo json_encode([$old, $cached, $saved, $GLOBALS['stale'], $storage->fetch('alias'), $storage->fetch('target')]);
+            PHP, $php));
+        $this->assertSame(['old', true, true, false, 'new', 'old'], $result);
+    }
+
+    /** @return list<string> */
+    private function opcacheOptions(): array
     {
         if (!extension_loaded('Zend OPcache')) {
             $this->markTestSkipped('OPcache is not loaded in this PHP build.');
         }
-        $php = ['-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0', '-d', 'opcache.enable_file_override=1'];
+        $php = [
+            '-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0',
+            '-d', 'opcache.revalidate_path=0',
+        ];
         // PHP 8.5 builds OPcache in; before that it is a Zend extension to load.
         if (PHP_VERSION_ID < 80500) {
             array_push($php, '-d', 'extension_dir=' . ini_get('extension_dir'), '-d', 'zend_extension=opcache');
@@ -1085,6 +1186,20 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         if (true !== $probe) {
             $this->markTestSkipped('OPcache does not load in a child started with -n and extension_dir=' . ini_get('extension_dir') . '.');
         }
+
+        return $php;
+    }
+
+    /**
+     * A key file deleted behind the storage's back, which OPcache still holds, is
+     * neither served by fetch(), nor taken for a stored key, nor served after delete(). With
+     * opcache.enable_file_override, file_exists() and is_file() answer from the cache for
+     * such a file; the storage asks the disk instead (stat(), lstat()), and
+     * delete() drops the cached copy also when the file is gone, as delete() did before.
+     */
+    public function testAKeyFileGoneBehindTheStoragesBackIsNotServedFromTheCache()
+    {
+        $php = array_merge($this->opcacheOptions(), ['-d', 'opcache.enable_file_override=1']);
         $result = $this->finishPhp($this->startPhp(<<<'PHP'
             $plant = static function (string $name) use ($storage): string {
                 $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
@@ -1114,6 +1229,19 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
 
     // ---- system secret ---------------------------------------------------
 
+    public function testEmptyPrefixKeepsLegacyKeysReachable(): void
+    {
+        $storage = new FileStorage($this->storageDir, '');
+        $file = $this->storageDir . '/-key-old.php';
+        file_put_contents($file, '<?php return "legacy";');
+        $this->assertSame('legacy', $storage->fetch('old'));
+        $this->assertFalse($storage->saveIfAbsent('old', 'other'));
+        $this->assertTrue($storage->save('old', 'rotated'));
+        $this->assertSame('rotated', $storage->fetch('old'));
+        $this->assertTrue($storage->delete('old'));
+        $this->assertFileDoesNotExist($file);
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -1125,7 +1253,6 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
             'backslash'        => ['a\\b'],
             'NUL byte'         => ["a\0"],
             'line feed'        => ["a\n"],
-            'empty'            => [''],
         ];
     }
 
@@ -1235,6 +1362,27 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
     }
 
     // ---- beyond the rows: functions named in disable_functions ------------------
+
+    public function testCleanupWithoutMetadata(): void
+    {
+        $this->assertTrue($this->object->save('old', 'kept'));
+        $blind = 'is_file,stat,file_exists';
+        $save = ['save' => "\$storage->save('old', 'new')"];
+        $failed = $this->withDisabled($blind . ',rename', $save);
+        $this->assertSame([false, [[E_USER_WARNING, 'Failed to write the key file for: old']]], $failed['save']);
+        $this->assertSame([], $this->stagingFiles());
+        $this->assertSame('kept', $this->object->fetch('old'));
+        $this->assertSame([true, []], $this->withDisabled($blind . ',unlink', $save)['save']);
+        $this->assertSame('new', $this->object->fetch('old'));
+
+        $blocked = $this->withDisabled($blind . ',rename,unlink', $save);
+        $leftovers = $this->stagingFiles();
+        $this->assertCount(1, $leftovers);
+        $this->assertSame([false, [
+            [E_USER_WARNING, 'Failed to remove the temporary key file ' . $leftovers[0]],
+            [E_USER_WARNING, 'Failed to write the key file for: old'],
+        ]], $blocked['save']);
+    }
 
     /**
      * Run one storage call per line in a child with some functions disabled; returns the
