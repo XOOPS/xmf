@@ -1,5 +1,13 @@
 # XMF ChangeLog
 
+## [1.4.1] - 2026-12-12
+
+### Bug Fixes
+* `Key\FileStorage` accepts an empty system secret again, so keys stored with an empty prefix remain readable and can be updated without renaming them
+* `Key\FileStorage::save()` clears the old target from OPcache before replacing a symbolic link with a new key file, so `fetch()` can read the new key even when `opcache.validate_timestamps` and `opcache.revalidate_path` are both off
+* `Key\FileStorage` removes temporary key files even when PHP disables `is_file()`, `stat()` and `file_exists()` together. If cleanup fails, a warning names the temporary file to remove
+* On Windows, `Key\FileStorage::delete()` removes directory symbolic links and junctions that block a key name, even when their target is gone. The target directory is left intact
+
 ## [1.4.0] - 2026-12-12
 
 ### Bug Fixes
@@ -45,6 +53,10 @@
 * `I18n\Translator::keyFor($label, $moduleDirname)`: the `_MI_<MODULE>_…` constant whose value is a label that a module manifest evaluated, so an installer can store the key instead of the translated text; when several constants match, the one ending in `_NAME` is returned if exactly one does, otherwise the label, which is also returned when none matches
 * `Permissions\GroupPermissionSynchronizer` with `synchronize()` and `synchronizeWithOutcome()` (the outcomes `UNCHANGED`, `REPLACED`, `READ_FAILED`, `LOCK_TIMEOUT`, `NOT_REMOVED`, `RESTORED`, `RESTORE_FAILED`), the `Permissions\GroupPermissionGateway` interface, `Permissions\CoreGroupPermissionGateway` for core's group permission handler, with an item lock (`withItemLock()`, a named database lock), and `Permissions\PermissionReadException`, which `CoreGroupPermissionGateway` throws when core's permission handler does not return a list. The synchronizer and `CoreGroupPermissionGateway` trim the permission name with PHP's `trim()` in every read and write. The synchronizer reads the current grants first and writes nothing when that read fails; it then adds the missing grants, deletes all of the item's grants and adds the requested ones, and tries to put the previous grants back when a write fails (best effort: see `synchronizeWithOutcome()`). A handler without a database connection is read through its own `getGroupIds()` and `getObjects()`, and must throw, or return no list (`false`, say), for a failed read: an empty list is taken as no grants. Between the delete and the second add, a reader sees no grants for the item: the item lock keeps out only other writers that take it
 * `Module\Helper\Permission::checkPermissionForGroups($gperm_name, $gperm_itemid, $groups)`: checks a permission for the given groups instead of the current user's; the admin group passes, entries that are not positive integers are dropped, and an empty list gives `false`
+
+## [1.3.4] - 2026-12-02
+
+Same code as 1.3.4-RC6.
 
 ## [1.3.4-RC6] - 2026-12-02
 
