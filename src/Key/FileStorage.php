@@ -141,7 +141,11 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        $stored = $this->replaceFile($file, $data);
+        // A reader must finish including the old target before we invalidate
+        // it. A dangling link has no script to cache and needs no lock file.
+        $stored = $this->isLink($file) && $this->isFileOnDisk($file)
+            ? $this->underLock($file, fn (): bool => $this->replaceFile($file, $data))
+            : $this->replaceFile($file, $data);
         // Also after a failure: a rename that failed late may have reached the file.
         $this->dropCachedCopy($file);
         if (!$stored) {
@@ -938,6 +942,18 @@ class FileStorage implements StorageInterface
     public function fetch($name)
     {
         $file = $this->fileName($name);
+        // Coordinate the entire include (including a retry) with rotation.
+        // Ordinary keys retain their lock-free read path.
+        if (function_exists('is_link') && $this->isLink($file) && $this->isFileOnDisk($file)) {
+            return $this->underLock($file, fn () => $this->readKey($file));
+        }
+
+        return $this->readKey($file);
+    }
+
+    /** @return string|false */
+    private function readKey(string $file)
+    {
         $data = $this->includeKey($file);
         if (false === $data && $this->isCached($file)) {
             $this->dropCachedCopy($file);
@@ -1024,6 +1040,31 @@ class FileStorage implements StorageInterface
     }
 
     /**
+     * Detach a Windows directory link before removing it. Never pass the
+     * reusable key name to rmdir(): another writer may have taken it.
+     * Recheck after the move in case a directory took its place earlier.
+     */
+    private function removeWindowsLink(string $file): bool
+    {
+        if (!function_exists('rmdir') || !$this->isWindowsLink($file)) {
+            return false;
+        }
+        $detached = dirname($file) . '/' . bin2hex(random_bytes(16)) . '-key.link';
+        if (!$this->rename($file, $detached)) {
+            return false;
+        }
+        if ($this->isWindowsLink($detached) && $this->quietly(static fn (): bool => rmdir($detached))) {
+            return true;
+        }
+        // Restore a swapped-in directory or a link we could not remove.
+        if ($this->isTaken($file) || !$this->rename($detached, $file)) {
+            trigger_error('Failed to restore the key entry from ' . basename($detached), E_USER_WARNING);
+        }
+
+        return false;
+    }
+
+    /**
      * Delete a key
      *
      * A key that is not there gives false without a warning; one that PHP can
@@ -1052,8 +1093,8 @@ class FileStorage implements StorageInterface
         }
         try {
             $deleted = function_exists('unlink') && $this->quietly(static fn (): bool => unlink($file));
-            if (!$deleted && '\\' === DIRECTORY_SEPARATOR && function_exists('rmdir') && $this->isWindowsLink($file)) {
-                $deleted = $this->quietly(static fn (): bool => rmdir($file));
+            if (!$deleted && '\\' === DIRECTORY_SEPARATOR) {
+                $deleted = $this->removeWindowsLink($file);
             }
             if (!$deleted && $this->isTaken($file)) {
                 // unlink()'s own warning, suppressed above, names the full path
