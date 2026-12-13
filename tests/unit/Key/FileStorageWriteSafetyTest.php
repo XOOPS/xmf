@@ -1478,7 +1478,8 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
      */
     public function testNoFallbackOutsideTheStorageDirectory()
     {
-        $sysTemp = $this->storageRoot . '/systemp';
+        // Exercise INI metacharacters even when TEMP has no Windows short name like RUNNER~1.
+        $sysTemp = $this->storageRoot . '/system~1';
         mkdir($sysTemp, 0700);
         $dirs = ['missing' => $this->storageRoot . '/missing'];
         if ('\\' !== DIRECTORY_SEPARATOR) {
@@ -1494,7 +1495,7 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         }
         try {
             $result = $this->finishPhp($this->startPhp($code . 'echo json_encode([$out, sys_get_temp_dir()]);',
-                ['-d', 'sys_temp_dir=' . $sysTemp, '-d', 'disable_functions=unlink']));
+                ['-d', 'sys_temp_dir="' . addcslashes($sysTemp, '\\$"') . '"', '-d', 'disable_functions=unlink']));
             // resolved while the fixture is there: realpath() of a removed folder is false
             $temps = [realpath($sysTemp), realpath($result[1])];
             $leftInSysTemp = array_values(array_diff(scandir($sysTemp), ['.', '..']));
