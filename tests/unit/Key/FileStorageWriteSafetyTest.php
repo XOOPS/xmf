@@ -1536,11 +1536,11 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([false, false, true, true], array_column($r, 0));
         $this->assertSame([1, 0, 0, 1], array_map('count', array_column($r, 1)));
         $this->assertSame('Failed to delete the key file for: old', $r['delete'][1][0][1]);
-        $this->assertStringStartsWith('Failed to remove the temporary key file ', $r['saveIfAbsent'][1][0][1]);
         $this->assertSame('new', $this->object->fetch('old'));
         $this->assertSame('data', $this->object->fetch('fresh'));
         $leftovers = $this->stagingFiles();
         $this->assertCount(1, $leftovers, 'the temporary file that could not be removed');
+        $this->assertSame('Failed to remove the temporary key file ' . $leftovers[0], $r['saveIfAbsent'][1][0][1]);
         // The leftover holds the key: it was made owner-only before the key went in. On
         // Windows the mode PHP reports says nothing about who may read it.
         if ('\\' !== DIRECTORY_SEPARATOR) {
