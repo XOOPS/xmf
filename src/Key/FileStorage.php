@@ -462,13 +462,14 @@ class FileStorage implements StorageInterface
      * not wait for a lock it holds itself. flock() would make it wait, since a
      * second handle on the lock file is a second lock.
      *
-     * @template T
+     * @param string   $file the key file
+     * @param callable $call called with true when the lock is held, false when it cannot be taken
      *
-     * @param string              $file the key file
-     * @param callable(bool): T   $call called with true when the lock is held, false when
-     *                                  it cannot be taken
+     * @return mixed what the call returned
      *
-     * @return T what the call returned
+     * @phpstan-template T
+     * @phpstan-param callable(bool): T $call
+     * @phpstan-return T
      */
     private function underLock(string $file, callable $call)
     {
@@ -695,11 +696,13 @@ class FileStorage implements StorageInterface
      * handler that throws even for a suppressed warning would end the request
      * with one. The callers report a failure by their return value instead.
      *
-     * @template T
+     * @param callable $call the file calls
      *
-     * @param callable(): T $call the file calls
+     * @return mixed what the calls returned
      *
-     * @return T what the calls returned
+     * @phpstan-template T
+     * @phpstan-param callable(): T $call
+     * @phpstan-return T
      */
     private function quietly(callable $call)
     {
