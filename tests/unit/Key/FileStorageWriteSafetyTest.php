@@ -1057,24 +1057,274 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('', @$secret(new FileStorage($this->storageDir . '/missing', 'fubar')), 'no storage, no secret');
     }
 
-    // ---- cache --------------------------------------------------------------
-    // Covered by FileStorageTest's testNoStaleOpcacheCopyOfAKeyFileIsServed and the two stale-copy tests.
+    /**
+     * Create a junction without requiring symbolic link privileges.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\SkippedTest When junctions are unavailable.
+     */
+    private function createJunction(): void
+    {
+        if ('\\' !== DIRECTORY_SEPARATOR || !function_exists('proc_open')) {
+            $this->markTestSkipped('Creating a Windows junction requires proc_open().');
+        }
+        $process = proc_open(
+            'cmd.exe /d /c mklink /J keys\fubar-key-junction.php target',
+            [1 => ['file', 'NUL', 'w'], 2 => ['file', $this->storageRoot . '/junction.err', 'w']],
+            $pipes,
+            $this->storageRoot,
+            null,
+            ['bypass_shell' => true]
+        );
+        if (!is_resource($process) || 0 !== proc_close($process)) {
+            $this->markTestSkipped('Cannot create junction: ' . file_get_contents($this->storageRoot . '/junction.err'));
+        }
+    }
+
+    /**
+     * Simulate a new directory taking the key name just before removal.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If the replacement directory disappears.
+     */
+    public function testDirectoryRecreatedDuringDelete(): void
+    {
+        $file = $this->keyFile('junction');
+        $this->assertTrue(mkdir($this->storageRoot . '/target'));
+        $this->createJunction();
+        $probe = $this->storageRoot . '/before-remove.php';
+        file_put_contents($probe, <<<'PHP'
+            <?php
+            namespace Xmf\Key;
+            function rmdir(string $path): bool
+            {
+                $key = __DIR__ . '/keys/fubar-key-junction.php';
+                if (file_exists($key)) {
+                    \rmdir($key);
+                }
+                $GLOBALS['created'] = mkdir($key);
+                return \rmdir($path);
+            }
+            PHP);
+        try {
+            $result = $this->finishPhp($this->startPhp('require ' . var_export($probe, true) . ';' . <<<'PHP'
+                $deleted = $storage->delete('junction');
+                echo json_encode([$deleted, $GLOBALS['created'] ?? false]);
+                PHP));
+            $this->assertSame([true, true], $result);
+            $this->assertDirectoryExists($file);
+            $this->assertDirectoryExists($this->storageRoot . '/target');
+        } finally {
+            if (in_array(basename($file), $this->storedFiles(), true)) {
+                rmdir($file);
+            }
+        }
+    }
+
+    /**
+     * A directory substituted before the move must return to the original path.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If an ordinary directory is lost.
+     */
+    public function testDirectorySwappedBeforeDetach(): void
+    {
+        $file = $this->keyFile('junction');
+        $this->assertTrue(mkdir($this->storageRoot . '/target'));
+        $this->createJunction();
+        $probe = $this->storageRoot . '/before-detach.php';
+        file_put_contents($probe, <<<'PHP'
+            <?php
+            namespace Xmf\Key;
+            function rename(string $from, string $to): bool
+            {
+                if (basename($from) === 'fubar-key-junction.php') {
+                    \rmdir($from);
+                    mkdir($from);
+                    touch($from . '/marker');
+                }
+                return \rename($from, $to);
+            }
+            PHP);
+        try {
+            $result = $this->finishPhp($this->startPhp('require ' . var_export($probe, true) . ';' . <<<'PHP'
+                $warnings = [];
+                set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+                    $warnings[] = $message;
+                    return true;
+                });
+                $deleted = $storage->delete('junction');
+                echo json_encode([$deleted, $warnings]);
+                PHP));
+            $this->assertSame([false, ['Failed to delete the key file for: junction']], $result);
+            $this->assertFileExists($file . '/marker');
+            $this->assertSame([basename($file)], $this->storedFiles());
+        } finally {
+            if (is_file($file . '/marker')) {
+                unlink($file . '/marker');
+            }
+            if (in_array(basename($file), $this->storedFiles(), true)) {
+                rmdir($file);
+            }
+        }
+    }
+
+    /**
+     * Live and dangling junctions can be removed while ordinary directories stay.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If removal affects the wrong entry.
+     */
+    public function testWindowsDirectoryLinks(): void
+    {
+        $file = $this->keyFile('junction');
+        $target = $this->storageRoot . '/target';
+        $this->assertTrue(mkdir($target));
+        foreach ([false, true] as $dangling) {
+            $this->createJunction();
+            try {
+                if ($dangling) {
+                    $this->assertTrue(rmdir($target));
+                }
+                $this->assertContains(basename($file), $this->storedFiles());
+                $this->assertSame([true, []], $this->underThrowingHandler(fn () => $this->object->delete('junction')));
+                $this->assertNotContains(basename($file), $this->storedFiles());
+                if (!$dangling) {
+                    $this->assertDirectoryExists($target);
+                }
+            } finally {
+                if (in_array(basename($file), $this->storedFiles(), true)) {
+                    rmdir($file);
+                }
+            }
+        }
+        $this->assertTrue(mkdir($file));
+        $this->assertFalse($this->underThrowingHandler(fn () => $this->object->delete('junction'))[0]);
+        $this->assertDirectoryExists($file);
+    }
+
+    /**
+     * Disabled probes must not turn a failed deletion into a fatal error.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If the stored key or warning changes.
+     */
+    public function testDeleteWithoutLinkProbe(): void
+    {
+        $this->assertTrue($this->object->save('old', 'kept'));
+        $result = $this->withDisabled('is_link,unlink', ['delete' => "\$storage->delete('old')"]);
+        $this->assertSame([false, [[E_USER_WARNING, 'Failed to delete the key file for: old']]], $result['delete']);
+        $this->assertSame('kept', $this->object->fetch('old'));
+    }
+
+    /**
+     * Check directory symlinks with and without an existing target.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If removal fails or changes the target.
+     */
+    public function testWindowsDirectorySymlinks(): void
+    {
+        if ('\\' !== DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows directory links require rmdir().');
+        }
+        $target = $this->storageRoot . '/target';
+        $this->assertTrue(mkdir($target));
+        foreach ([false, true] as $dangling) {
+            $file = $this->keyFile();
+            $this->symlinkOrSkip($target, $file);
+            try {
+                if ($dangling) {
+                    $this->assertTrue(rmdir($target));
+                }
+                $this->assertTrue($this->object->delete($this->testKey));
+                $this->assertFalse(is_link($file));
+                if (!$dangling) {
+                    $this->assertDirectoryExists($target);
+                }
+            } finally {
+                if (is_link($file)) {
+                    rmdir($file);
+                }
+            }
+        }
+    }
 
     // ---- OPcache ---------------------------------------------------------
 
     /**
-     * A key file deleted behind the storage's back, which OPcache still holds, is
-     * neither served by fetch(), nor taken for a stored key, nor served after delete(). With
-     * opcache.enable_file_override, file_exists() and is_file() answer from the cache for
-     * such a file; the storage asks the disk instead (stat(), lstat()), and
-     * delete() drops the cached copy also when the file is gone, as delete() did before.
+     * A linked key is read under the same lock used for replacement.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If another writer could acquire the lock.
      */
-    public function testAKeyFileGoneBehindTheStoragesBackIsNotServedFromTheCache()
+    public function testLinkedReadHoldsKeyLock(): void
+    {
+        $target = $this->storageRoot . '/target.php';
+        file_put_contents($target, <<<'PHP'
+            <?php
+            $lock = fopen(__DIR__ . '/keys/fubar-key-x-safety-key.lock', 'c');
+            try {
+                return flock($lock, LOCK_EX | LOCK_NB) ? 'free' : 'held';
+            } finally {
+                fclose($lock);
+            }
+            PHP);
+        $this->symlinkOrSkip($target, $this->keyFile());
+        $this->assertSame('held', $this->object->fetch($this->testKey));
+        $this->assertTrue($this->object->save($this->testKey, 'new'));
+        $this->assertSame('new', $this->object->fetch($this->testKey));
+    }
+
+    /**
+     * Invalidate the cached target while the writer still owns the link.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If the old cache entry survives rotation.
+     */
+    public function testRotateCachedSymlink(): void
+    {
+        $php = $this->opcacheOptions();
+        $target = $this->keyFile('target');
+        $this->assertTrue($this->object->save('target', 'old'));
+        touch($target, time() - 60);
+        $this->symlinkOrSkip($target, $this->keyFile('alias'));
+        // Some builds also invalidate the target during rename. Check the last
+        // point at which the link is guaranteed to resolve to the old file.
+        $probe = $this->storageRoot . '/before-rename.php';
+        file_put_contents($probe, <<<'PHP'
+            <?php
+            namespace Xmf\Key;
+            function rename(string $from, string $to): bool
+            {
+                $GLOBALS['stale'] = opcache_is_script_cached(realpath($to));
+                $lock = fopen(substr($to, 0, -4) . '.lock', 'c');
+                $GLOBALS['locked'] = !flock($lock, LOCK_EX | LOCK_NB);
+                fclose($lock);
+                return \rename($from, $to);
+            }
+            PHP);
+        $result = $this->finishPhp($this->startPhp('require ' . var_export($probe, true) . ';' . <<<'PHP'
+            $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, 'alias');
+            $old = $storage->fetch('alias');
+            $target = realpath($file);
+            $cached = opcache_is_script_cached($target);
+            $saved = $storage->save('alias', 'new');
+            echo json_encode([$old, $cached, $saved, $GLOBALS['stale'], $GLOBALS['locked'], $storage->fetch('alias'), $storage->fetch('target')]);
+            PHP, $php));
+        $this->assertSame(['old', true, true, false, true, 'new', 'old'], $result);
+    }
+
+    /** @return list<string> */
+    private function opcacheOptions(): array
     {
         if (!extension_loaded('Zend OPcache')) {
             $this->markTestSkipped('OPcache is not loaded in this PHP build.');
         }
-        $php = ['-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0', '-d', 'opcache.enable_file_override=1'];
+        $php = [
+            '-d', 'opcache.enable_cli=1', '-d', 'opcache.validate_timestamps=0',
+            '-d', 'opcache.revalidate_path=0',
+        ];
         // PHP 8.5 builds OPcache in; before that it is a Zend extension to load.
         if (PHP_VERSION_ID < 80500) {
             array_push($php, '-d', 'extension_dir=' . ini_get('extension_dir'), '-d', 'zend_extension=opcache');
@@ -1085,6 +1335,20 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         if (true !== $probe) {
             $this->markTestSkipped('OPcache does not load in a child started with -n and extension_dir=' . ini_get('extension_dir') . '.');
         }
+
+        return $php;
+    }
+
+    /**
+     * A key file deleted behind the storage's back, which OPcache still holds, is
+     * neither served by fetch(), nor taken for a stored key, nor served after delete(). With
+     * opcache.enable_file_override, file_exists() and is_file() answer from the cache for
+     * such a file; the storage asks the disk instead (stat(), lstat()), and
+     * delete() drops the cached copy also when the file is gone, as delete() did before.
+     */
+    public function testAKeyFileGoneBehindTheStoragesBackIsNotServedFromTheCache()
+    {
+        $php = array_merge($this->opcacheOptions(), ['-d', 'opcache.enable_file_override=1']);
         $result = $this->finishPhp($this->startPhp(<<<'PHP'
             $plant = static function (string $name) use ($storage): string {
                 $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);
@@ -1115,6 +1379,25 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
     // ---- system secret ---------------------------------------------------
 
     /**
+     * Exercise legacy empty-prefix keys through the full storage lifecycle.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If a legacy key becomes inaccessible.
+     */
+    public function testEmptyPrefixKeepsLegacyKeysReachable(): void
+    {
+        $storage = new FileStorage($this->storageDir, '');
+        $file = $this->storageDir . '/-key-old.php';
+        file_put_contents($file, '<?php return "legacy";');
+        $this->assertSame('legacy', $storage->fetch('old'));
+        $this->assertFalse($storage->saveIfAbsent('old', 'other'));
+        $this->assertTrue($storage->save('old', 'rotated'));
+        $this->assertSame('rotated', $storage->fetch('old'));
+        $this->assertTrue($storage->delete('old'));
+        $this->assertFileDoesNotExist($file);
+    }
+
+    /**
      * @return array<string, array{string}>
      */
     public static function unusableSecrets(): array
@@ -1125,7 +1408,6 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
             'backslash'        => ['a\\b'],
             'NUL byte'         => ["a\0"],
             'line feed'        => ["a\n"],
-            'empty'            => [''],
         ];
     }
 
@@ -1196,7 +1478,8 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
      */
     public function testNoFallbackOutsideTheStorageDirectory()
     {
-        $sysTemp = $this->storageRoot . '/systemp';
+        // Exercise INI metacharacters even when TEMP has no Windows short name like RUNNER~1.
+        $sysTemp = $this->storageRoot . '/system~1';
         mkdir($sysTemp, 0700);
         $dirs = ['missing' => $this->storageRoot . '/missing'];
         if ('\\' !== DIRECTORY_SEPARATOR) {
@@ -1212,7 +1495,7 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         }
         try {
             $result = $this->finishPhp($this->startPhp($code . 'echo json_encode([$out, sys_get_temp_dir()]);',
-                ['-d', 'sys_temp_dir=' . $sysTemp, '-d', 'disable_functions=unlink']));
+                ['-d', 'sys_temp_dir="' . addcslashes($sysTemp, '\\$"') . '"', '-d', 'disable_functions=unlink']));
             // resolved while the fixture is there: realpath() of a removed folder is false
             $temps = [realpath($sysTemp), realpath($result[1])];
             $leftInSysTemp = array_values(array_diff(scandir($sysTemp), ['.', '..']));
@@ -1234,7 +1517,62 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([], $this->storedFiles());
     }
 
+    /**
+     * Losing access to a staged file must not look like successful cleanup.
+     *
+     * @return void
+     * @throws \ReflectionException If the storage helpers cannot be found.
+     */
+    public function testCleanupWhenDirectoryDisappears(): void
+    {
+        $write = new \ReflectionMethod($this->object, 'writeTemporary');
+        $discard = new \ReflectionMethod($this->object, 'discard');
+        $temp = $write->invoke($this->object, $this->keyFile(), 'staged');
+        $this->assertIsString($temp);
+        $moved = $this->storageRoot . '/moved';
+        $this->assertTrue(rename($this->storageDir, $moved));
+        try {
+            [, $warnings] = $this->underThrowingHandler(fn () => $discard->invoke($this->object, $temp));
+            $this->assertFileExists($moved . '/' . basename($temp));
+            $this->assertSame(['Failed to remove the temporary key file ' . basename($temp)], $warnings);
+        } finally {
+            $this->assertTrue(rename($moved, $this->storageDir));
+        }
+
+        // A different process removed the file and we can verify its absence.
+        $this->assertTrue(unlink($temp));
+        [, $warnings] = $this->underThrowingHandler(fn () => $discard->invoke($this->object, $temp));
+        $this->assertSame([], $warnings);
+    }
+
     // ---- beyond the rows: functions named in disable_functions ------------------
+
+    /**
+     * Cleanup must work even when PHP disables all file metadata probes.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError If staging files or warnings differ.
+     */
+    public function testCleanupWithoutMetadata(): void
+    {
+        $this->assertTrue($this->object->save('old', 'kept'));
+        $blind = 'is_file,stat,file_exists';
+        $save = ['save' => "\$storage->save('old', 'new')"];
+        $failed = $this->withDisabled($blind . ',rename', $save);
+        $this->assertSame([false, [[E_USER_WARNING, 'Failed to write the key file for: old']]], $failed['save']);
+        $this->assertSame([], $this->stagingFiles());
+        $this->assertSame('kept', $this->object->fetch('old'));
+        $this->assertSame([true, []], $this->withDisabled($blind . ',unlink', $save)['save']);
+        $this->assertSame('new', $this->object->fetch('old'));
+
+        $blocked = $this->withDisabled($blind . ',rename,unlink', $save);
+        $leftovers = $this->stagingFiles();
+        $this->assertCount(1, $leftovers);
+        $this->assertSame([false, [
+            [E_USER_WARNING, 'Failed to remove the temporary key file ' . $leftovers[0]],
+            [E_USER_WARNING, 'Failed to write the key file for: old'],
+        ]], $blocked['save']);
+    }
 
     /**
      * Run one storage call per line in a child with some functions disabled; returns the
@@ -1388,11 +1726,11 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([false, false, true, true], array_column($r, 0));
         $this->assertSame([1, 0, 0, 1], array_map('count', array_column($r, 1)));
         $this->assertSame('Failed to delete the key file for: old', $r['delete'][1][0][1]);
-        $this->assertStringStartsWith('Failed to remove the temporary key file ', $r['saveIfAbsent'][1][0][1]);
         $this->assertSame('new', $this->object->fetch('old'));
         $this->assertSame('data', $this->object->fetch('fresh'));
         $leftovers = $this->stagingFiles();
         $this->assertCount(1, $leftovers, 'the temporary file that could not be removed');
+        $this->assertSame('Failed to remove the temporary key file ' . $leftovers[0], $r['saveIfAbsent'][1][0][1]);
         // The leftover holds the key: it was made owner-only before the key went in. On
         // Windows the mode PHP reports says nothing about who may read it.
         if ('\\' !== DIRECTORY_SEPARATOR) {

@@ -1008,7 +1008,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         // Where OPcache cannot be made to drop a cached damaged copy, a key that another
         // request has written meanwhile is kept, and a file still damaged is replaced.
         $refusals = [
-            'opcache.restrict_api'          => ['-d', 'opcache.restrict_api=' . $this->storageRoot . '/nowhere'],
+            'opcache.restrict_api'          => $this->opcacheRestriction(),
             'opcache_invalidate() disabled' => ['-d', 'disable_functions=opcache_invalidate'],
         ];
         foreach ($refusals as $case => $refusal) {
@@ -1048,6 +1048,13 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /** @return list<string> */
+    private function opcacheRestriction(): array
+    {
+        // An unquoted Windows short name can truncate the allowed path at '~'.
+        return ['-d', 'opcache.restrict_api="' . addcslashes($this->storageRoot . '/nowhere', '\\$"') . '"'];
+    }
+
     /**
      * Run code in a PHP process where OPcache serves a damaged copy of the test
      * key file and cannot be made to drop it
@@ -1061,7 +1068,7 @@ class FileStorageTest extends \PHPUnit\Framework\TestCase
      */
     private function runWhileOpcacheServesADamagedCopy(string $code)
     {
-        $php = array_merge($this->opcacheOptions(), ['-d', 'opcache.restrict_api=' . $this->storageRoot . '/nowhere']);
+        $php = array_merge($this->opcacheOptions(), $this->opcacheRestriction());
 
         return $this->finishPhp($this->startPhp('$name = ' . var_export($this->testKey, true) . ";\n" . <<<'PHP'
             $file = (new ReflectionMethod($storage, 'fileName'))->invoke($storage, $name);

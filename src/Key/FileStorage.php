@@ -78,7 +78,7 @@ class FileStorage implements StorageInterface
         if ((!is_string($name) && !is_int($name)) || 1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $name)) {
             throw new \InvalidArgumentException('Invalid key name');
         }
-        if (1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $this->systemSecret)) {
+        if ('' !== $this->systemSecret && 1 !== preg_match('/^[A-Za-z0-9_.-]+\z/', (string) $this->systemSecret)) {
             throw new \InvalidArgumentException('Invalid system secret');
         }
 
@@ -141,7 +141,11 @@ class FileStorage implements StorageInterface
             throw new \DomainException('Invalid key data');
         }
         $file = $this->fileName($name);
-        $stored = $this->replaceFile($file, $data);
+        // A reader must finish including the old target before we invalidate
+        // it. A dangling link has no script to cache and needs no lock file.
+        $stored = $this->isLink($file) && $this->isFileOnDisk($file)
+            ? $this->underLock($file, fn (): bool => $this->replaceFile($file, $data))
+            : $this->replaceFile($file, $data);
         // Also after a failure: a rename that failed late may have reached the file.
         $this->dropCachedCopy($file);
         if (!$stored) {
@@ -189,19 +193,23 @@ class FileStorage implements StorageInterface
         }
         $file = $this->fileName($name);
         $temp = null;
+        $renamed = false;
         try {
             if ($this->isLink($file)) {
                 if (file_exists($file)) {
                     return false;
                 }
                 $temp = $this->writeTemporary($file, $data);
-                $stored = null !== $temp && $this->replaceDanglingLink($temp, $file);
+                $renamed = null !== $temp && $this->replaceDanglingLink($temp, $file);
+                $stored = $renamed;
             } else {
                 $temp = $this->writeTemporary($file, $data);
-                $stored = null !== $temp && $this->publish($temp, $file);
+                $stored = null !== $temp && $this->publish($temp, $file, $renamed);
             }
         } finally {
-            $this->discard($temp);
+            if (!$renamed) {
+                $this->discard($temp);
+            }
         }
         clearstatcache(true, $file);
         if ($stored) {
@@ -419,7 +427,7 @@ class FileStorage implements StorageInterface
      * both, no file is seen, unless $blind is given: then file_exists() decides, and where
      * it is disabled as well, $blind is the answer.
      *
-     * @param string    $file  the key file, or a temporary file beside it
+     * @param string    $file  the key file
      * @param bool|null $blind for a write: the answer when nothing can look
      *
      * @return bool
@@ -454,13 +462,14 @@ class FileStorage implements StorageInterface
      * not wait for a lock it holds itself. flock() would make it wait, since a
      * second handle on the lock file is a second lock.
      *
-     * @template T
+     * @param string   $file the key file
+     * @param callable $call called with true when the lock is held, false when it cannot be taken
      *
-     * @param string              $file the key file
-     * @param callable(bool): T   $call called with true when the lock is held, false when
-     *                                  it cannot be taken
+     * @return mixed what the call returned
      *
-     * @return T what the call returned
+     * @phpstan-template T
+     * @phpstan-param callable(bool): T $call
+     * @phpstan-return T
      */
     private function underLock(string $file, callable $call)
     {
@@ -614,10 +623,23 @@ class FileStorage implements StorageInterface
             return false;
         }
         $temp = $this->writeTemporary($file, $data);
+        if (null === $temp) {
+            return false;
+        }
+        $renamed = false;
         try {
-            return null !== $temp && $this->moveOver($temp, $file);
+            // After rename the key path can no longer identify the old link target.
+            if ($this->isLink($file)) {
+                $this->dropCachedCopy($file);
+            }
+
+            $renamed = $this->moveOver($temp, $file);
+
+            return $renamed;
         } finally {
-            $this->discard($temp);
+            if (!$renamed) {
+                $this->discard($temp);
+            }
         }
     }
 
@@ -674,11 +696,13 @@ class FileStorage implements StorageInterface
      * handler that throws even for a suppressed warning would end the request
      * with one. The callers report a failure by their return value instead.
      *
-     * @template T
+     * @param callable $call the file calls
      *
-     * @param callable(): T $call the file calls
+     * @return mixed what the calls returned
      *
-     * @return T what the calls returned
+     * @phpstan-template T
+     * @phpstan-param callable(): T $call
+     * @phpstan-return T
      */
     private function quietly(callable $call)
     {
@@ -702,20 +726,27 @@ class FileStorage implements StorageInterface
      * that could not take the lock still publishes by hard link, and one that
      * does so in that moment has its key replaced by the rename.
      *
-     * @param string $temp the temporary file
-     * @param string $file the key file
+     * @param string $temp    the temporary file
+     * @param string $file    the key file
+     * @param bool   $renamed set when publication consumed the temporary name
      *
      * @return bool true if the temporary file now holds the key file's name
      */
-    private function publish(string $temp, string $file): bool
+    private function publish(string $temp, string $file, bool &$renamed): bool
     {
         // A key that is there already needs no lock, and no lock file is made for it.
         if ($this->isTaken($file)) {
             return false;
         }
 
-        return $this->underLock($file, fn (bool $locked): bool => $this->link($temp, $file)
-            || ($locked && !$this->isTaken($file) && $this->rename($temp, $file)));
+        return $this->underLock($file, function (bool $locked) use ($temp, $file, &$renamed): bool {
+            if ($this->link($temp, $file)) {
+                return true;
+            }
+            $renamed = $locked && !$this->isTaken($file) && $this->rename($temp, $file);
+
+            return $renamed;
+        });
     }
 
     /**
@@ -870,7 +901,7 @@ class FileStorage implements StorageInterface
     }
 
     /**
-     * Remove a temporary file, if it is (still) there
+     * Remove a temporary name this write created and did not consume by rename
      *
      * @param string|null $temp the temporary file
      *
@@ -878,14 +909,18 @@ class FileStorage implements StorageInterface
      */
     private function discard(?string $temp): void
     {
-        // A function named in disable_functions does not exist, and calling it throws.
-        if (
-            null !== $temp && $this->isFileOnDisk($temp, false)
-            && (!function_exists('unlink') || !$this->quietly(static fn () => unlink($temp)))
-        ) {
-            // A copy of the key stays beside the key file. It is a .php file, which a web
-            // server runs and shows nothing for, but an administrator should remove it.
-            trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
+        if (null === $temp || (function_exists('unlink') && $this->quietly(static fn () => unlink($temp)))) {
+            return;
+        }
+        // A failed stat cannot distinguish a missing file from an inaccessible one.
+        // Only a directory listing can confirm another process removed the name.
+        clearstatcache(true, $temp);
+        $name = basename($temp);
+        $entries = function_exists('scandir')
+            ? $this->quietly(static fn () => scandir(dirname($temp), SCANDIR_SORT_NONE))
+            : false;
+        if (false === $entries || in_array($name, $entries, true)) {
+            trigger_error('Failed to remove the temporary key file ' . $name, E_USER_WARNING);
         }
     }
 
@@ -912,6 +947,18 @@ class FileStorage implements StorageInterface
     public function fetch($name)
     {
         $file = $this->fileName($name);
+        // Coordinate the entire include (including a retry) with rotation.
+        // Ordinary keys retain their lock-free read path.
+        if (function_exists('is_link') && $this->isLink($file) && $this->isFileOnDisk($file)) {
+            return $this->underLock($file, fn () => $this->readKey($file));
+        }
+
+        return $this->readKey($file);
+    }
+
+    /** @return string|false */
+    private function readKey(string $file)
+    {
         $data = $this->includeKey($file);
         if (false === $data && $this->isCached($file)) {
             $this->dropCachedCopy($file);
@@ -970,6 +1017,59 @@ class FileStorage implements StorageInterface
     }
 
     /**
+     * Windows directory links need rmdir() even when dangling. Junctions
+     * have mode zero like other reparse points. Confirm that the final
+     * component redirects before allowing rmdir() near a directory.
+     */
+    private function isWindowsLink(string $file): bool
+    {
+        clearstatcache(true, $file);
+        if (function_exists('is_link') && is_link($file)) {
+            return true;
+        }
+        $entry = function_exists('lstat') ? $this->quietly(static fn () => lstat($file)) : false;
+        if (!is_array($entry) || 0 !== $entry['mode'] || !function_exists('realpath')) {
+            return false;
+        }
+        $parent = realpath(dirname($file));
+        if (false === $parent) {
+            return false;
+        }
+        try {
+            $target = (new \SplFileInfo($file))->getLinkTarget();
+        } catch (\RuntimeException) {
+            return false;
+        }
+
+        return 0 !== strcasecmp(str_replace('/', '\\', $target), rtrim($parent, '\\') . '\\' . basename($file));
+    }
+
+    /**
+     * Detach a Windows directory link before removing it. Never pass the
+     * reusable key name to rmdir(): another writer may have taken it.
+     * Recheck after the move in case a directory took its place earlier.
+     */
+    private function removeWindowsLink(string $file): bool
+    {
+        if (!function_exists('rmdir') || !$this->isWindowsLink($file)) {
+            return false;
+        }
+        $detached = dirname($file) . '/' . bin2hex(random_bytes(16)) . '-key.link';
+        if (!$this->rename($file, $detached)) {
+            return false;
+        }
+        if ($this->isWindowsLink($detached) && $this->quietly(static fn (): bool => rmdir($detached))) {
+            return true;
+        }
+        // Restore a swapped-in directory or a link we could not remove.
+        if ($this->isTaken($file) || !$this->rename($detached, $file)) {
+            trigger_error('Failed to restore the key entry from ' . basename($detached), E_USER_WARNING);
+        }
+
+        return false;
+    }
+
+    /**
      * Delete a key
      *
      * A key that is not there gives false without a warning; one that PHP can
@@ -998,6 +1098,9 @@ class FileStorage implements StorageInterface
         }
         try {
             $deleted = function_exists('unlink') && $this->quietly(static fn (): bool => unlink($file));
+            if (!$deleted && '\\' === DIRECTORY_SEPARATOR) {
+                $deleted = $this->removeWindowsLink($file);
+            }
             if (!$deleted && $this->isTaken($file)) {
                 // unlink()'s own warning, suppressed above, names the full path
                 trigger_error('Failed to delete the key file for: ' . $name, E_USER_WARNING);

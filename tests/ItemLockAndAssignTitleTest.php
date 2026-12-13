@@ -174,8 +174,12 @@ final class ItemLockAndAssignTitleTest extends TestCase
 
         self::assertSame($runs ? ['locked' => true, 'result' => 'done'] : ['locked' => false, 'result' => null], $run);
         self::assertSame($runs, $ran);
-        self::assertCount(1, preg_grep('/GET_LOCK/', $db->sql));
-        self::assertCount($releases, preg_grep('/RELEASE_LOCK/', $db->sql));
+        $acquired = preg_grep('/GET_LOCK/', $db->sql);
+        $released = preg_grep('/RELEASE_LOCK/', $db->sql);
+        self::assertIsArray($acquired);
+        self::assertIsArray($released);
+        self::assertCount(1, $acquired);
+        self::assertCount($releases, $released);
     }
 
     /** Release behavior: assignTitle() only assigns the template variable. */
