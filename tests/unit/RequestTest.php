@@ -293,7 +293,11 @@ class RequestTest extends \PHPUnit\Framework\TestCase
             $_SESSION = [];
         } else {
             $this->defaultSessionHandler ??= new \SessionHandler();
-            $this->sessionHandler = new class implements \SessionHandlerInterface {
+            $this->sessionHandler = new class implements
+                \SessionHandlerInterface,
+                \SessionIdInterface,
+                \SessionUpdateTimestampHandlerInterface
+            {
                 private array $sessions = [];
 
                 public function open(string $path, string $name): bool
@@ -326,6 +330,40 @@ class RequestTest extends \PHPUnit\Framework\TestCase
                 public function gc(int $max_lifetime): int|false
                 {
                     return 0;
+                }
+
+                /**
+                 * Generate a new session ID.
+                 *
+                 * @return string A 32-character hexadecimal session ID.
+                 * @throws \Random\RandomException If random_bytes() cannot obtain secure randomness.
+                 */
+                public function create_sid(): string
+                {
+                    return bin2hex(random_bytes(16));
+                }
+
+                /**
+                 * Check whether the session exists in memory.
+                 *
+                 * @param string $id Session ID to look up.
+                 * @return bool True if the handler has stored data for this ID.
+                 */
+                public function validateId(string $id): bool
+                {
+                    return isset($this->sessions[$id]);
+                }
+
+                /**
+                 * Acknowledge a timestamp refresh. In-memory sessions never expire.
+                 *
+                 * @param string $id Session ID to refresh.
+                 * @param string $data Encoded session data, unused by this handler.
+                 * @return bool Always true.
+                 */
+                public function updateTimestamp(string $id, string $data): bool
+                {
+                    return true;
                 }
             };
 
