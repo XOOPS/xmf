@@ -427,7 +427,7 @@ class FileStorage implements StorageInterface
      * both, no file is seen, unless $blind is given: then file_exists() decides, and where
      * it is disabled as well, $blind is the answer.
      *
-     * @param string    $file  the key file or a temporary file beside it
+     * @param string    $file  the key file
      * @param bool|null $blind for a write: the answer when nothing can look
      *
      * @return bool
@@ -912,13 +912,15 @@ class FileStorage implements StorageInterface
         if (null === $temp || (function_exists('unlink') && $this->quietly(static fn () => unlink($temp)))) {
             return;
         }
-        // Another process may already have removed it. If no probe is available,
-        // report the failed cleanup rather than assuming the file is gone.
+        // A failed stat cannot distinguish a missing file from an inaccessible one.
+        // Only a directory listing can confirm another process removed the name.
         clearstatcache(true, $temp);
-        if ($this->isFileOnDisk($temp, true)) {
-            // A copy of the key stays beside the key file. It is a .php file, which a web
-            // server runs and shows nothing for, but an administrator should remove it.
-            trigger_error('Failed to remove the temporary key file ' . basename($temp), E_USER_WARNING);
+        $name = basename($temp);
+        $entries = function_exists('scandir')
+            ? $this->quietly(static fn () => scandir(dirname($temp), SCANDIR_SORT_NONE))
+            : false;
+        if (false === $entries || in_array($name, $entries, true)) {
+            trigger_error('Failed to remove the temporary key file ' . $name, E_USER_WARNING);
         }
     }
 

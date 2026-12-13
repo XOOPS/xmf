@@ -1517,6 +1517,34 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertSame([], $this->storedFiles());
     }
 
+    /**
+     * Losing access to a staged file must not look like successful cleanup.
+     *
+     * @return void
+     * @throws \ReflectionException If the storage helpers cannot be found.
+     */
+    public function testCleanupWhenDirectoryDisappears(): void
+    {
+        $write = new \ReflectionMethod($this->object, 'writeTemporary');
+        $discard = new \ReflectionMethod($this->object, 'discard');
+        $temp = $write->invoke($this->object, $this->keyFile(), 'staged');
+        $this->assertIsString($temp);
+        $moved = $this->storageRoot . '/moved';
+        $this->assertTrue(rename($this->storageDir, $moved));
+        try {
+            [, $warnings] = $this->underThrowingHandler(fn () => $discard->invoke($this->object, $temp));
+            $this->assertFileExists($moved . '/' . basename($temp));
+            $this->assertSame(['Failed to remove the temporary key file ' . basename($temp)], $warnings);
+        } finally {
+            $this->assertTrue(rename($moved, $this->storageDir));
+        }
+
+        // A different process removed the file and we can verify its absence.
+        $this->assertTrue(unlink($temp));
+        [, $warnings] = $this->underThrowingHandler(fn () => $discard->invoke($this->object, $temp));
+        $this->assertSame([], $warnings);
+    }
+
     // ---- beyond the rows: functions named in disable_functions ------------------
 
     /**
