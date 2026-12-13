@@ -33,19 +33,28 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
     /** Seconds withItemLock() waits for another writer of the same item. */
     private const LOCK_TIMEOUT = 10;
 
+    /** @phpstan-var PermissionHandlerMethods */
+    private object $handler;
+
     /**
-     * @param \XoopsGroupPermHandler $handler core's handler, or an object with the same methods
+     * @param object $handler Core's handler or an object providing getGroupIds(),
+     *                        deleteByModule() and addRight(). Without a core connection,
+     *                        rightsByItem() also needs getObjects(). Either read can
+     *                        throw on failure. Otherwise getGroupIds() must return a
+     *                        non-array and getObjects() a non-iterable on failure.
      *
      * @throws \InvalidArgumentException when the handler lacks a method the item replacement
      *                                   calls (getObjects() is needed only by rightsByItem())
      */
-    public function __construct(private object $handler)
+    public function __construct(object $handler)
     {
         foreach (['getGroupIds', 'deleteByModule', 'addRight'] as $method) {
             if (!method_exists($handler, $method)) {
                 throw new \InvalidArgumentException(sprintf('Permission handler lacks required method %s().', $method));
             }
         }
+        /** @phpstan-var PermissionHandlerMethods $handler */
+        $this->handler = $handler;
     }
 
     /**
@@ -122,7 +131,6 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
         if (null !== $this->db()) {
             return $this->readRights($permissionName, $moduleId, null);
         }
-        // @phpstan-ignore function.alreadyNarrowedType (a duck-typed handler need not have it)
         if (!method_exists($this->handler, 'getObjects')) {
             throw new PermissionReadException('The permission handler has neither a database connection nor getObjects().');
         }
