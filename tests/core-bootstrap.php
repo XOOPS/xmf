@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 // Keep the checkout ahead of any version bundled with the core test harness.
-$loader = require dirname(__DIR__) . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 $bootstrap = getenv('XOOPS_CORE_BOOTSTRAP');
 if (!$bootstrap || !is_file($bootstrap)) {
-    throw new RuntimeException('Set XOOPS_CORE_BOOTSTRAP to the core tests/bootstrap.php file.');
+    throw new InvalidArgumentException('Set XOOPS_CORE_BOOTSTRAP to the core tests/bootstrap.php file.');
 }
-require $bootstrap;
-$loader->unregister();
+require_once $bootstrap;
+$loader = new Composer\Autoload\ClassLoader();
+$loader->addPsr4('Xmf\\', dirname(__DIR__) . '/src');
 $loader->register(true);

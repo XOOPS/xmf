@@ -68,7 +68,10 @@ final class IncompleteReadTest extends TestCase
             }
             public function fetchArray($result): array|false { return array_shift($result->rows) ?? false; }
             public function isResultSet($result): bool { return is_object($result); }
-            public function freeRecordSet($result): void {}
+            public function freeRecordSet($result): void
+            {
+                // Simulated rows have no driver resource to free.
+            }
             public function errno(): int { return 0; }
             public function exec(string $sql): bool
             {
@@ -87,6 +90,9 @@ final class IncompleteReadTest extends TestCase
             public function deleteByModule(): bool { throw new \LogicException('Unexpected blanket deletion'); }
             public function addRight(string $name, int $item, int $group): bool
             {
+                if ($name !== 'view' || $item !== 4) {
+                    return false;
+                }
                 $this->db->groups[] = $group;
                 if ($this->conflict) {
                     $this->db->groups[] = 9;
