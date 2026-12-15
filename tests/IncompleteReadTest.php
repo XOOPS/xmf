@@ -77,12 +77,16 @@ final class IncompleteReadTest extends TestCase
             {
                 $this->writes[] = $sql;
                 if (str_starts_with($sql, 'DELETE')) {
-                    $this->groups = array_values(array_diff($this->groups, [2]));
+                    if (!preg_match("/^DELETE FROM `xoops_group_permission` WHERE gperm_name = 'view' AND gperm_itemid = 4 AND gperm_modid = 1 AND gperm_groupid IN \\(([0-9,]+)\\)$/", $sql, $match)) {
+                        return false;
+                    }
+                    $this->groups = array_values(array_diff($this->groups, explode(',', $match[1])));
                 }
                 return true;
             }
         };
         $db->conn = new \mysqli();
+        $db->allowWebChanges = true;
         $handler = new class ($db) {
             public bool $conflict = false;
             public function __construct(public object $db) {}
@@ -107,8 +111,9 @@ final class IncompleteReadTest extends TestCase
         $db->writes = [];
         $handler->conflict = true;
         self::assertSame(GroupPermissionSynchronizer::RESTORE_FAILED, $sync->synchronizeWithOutcome(1, 'view', 4, [5]));
-        self::assertSame('ROLLBACK', $db->writes[2]);
-        self::assertContains(9, $db->groups);
+        self::assertStringEndsWith('IN (5)', $db->writes[2]);
+        self::assertSame('ROLLBACK', $db->writes[3]);
+        self::assertSame([3, 4, 9], $db->groups);
     }
 
     #[Test]

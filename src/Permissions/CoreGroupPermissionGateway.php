@@ -243,6 +243,8 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
      *
      * @internal
      * @param list<int> $desired
+     * @return string|null synchronizer outcome, or null for a portable handler
+     *                     Driver failures are reported as outcomes.
      */
     public function replaceOnConnection(string $name, int $itemId, int $moduleId, array $desired): ?string
     {
@@ -251,8 +253,8 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
             return null;
         }
 
-        // Core's exec() does not enforce the proxy's request policy.
-        if ($db instanceof \XoopsMySQLDatabaseProxy && !$db->allowWebChanges) {
+        // Forced writes must honor the request policy for every core connection.
+        if (!$db->allowWebChanges) {
             return GroupPermissionSynchronizer::READ_FAILED;
         }
 
@@ -312,38 +314,42 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
             $itemId,
             $moduleId,
         );
+        $inserted = [];
         try {
             foreach ($added as $groupId) {
                 if (!$this->add($name, $itemId, $groupId, $moduleId)) {
-                    throw new \RuntimeException('Could not add permission.');
+                    break;
                 }
+                $inserted[] = $groupId;
             }
-            // Detect an edit by a form that did not take our advisory lock.
-            if ($this->groupIds($name, $itemId, $moduleId) !== self::normaliseIds([...$original, ...$desired])) {
-                return GroupPermissionSynchronizer::RESTORE_FAILED;
-            }
-            if ($obsolete !== [] && !self::executeWrite($db, $where . '(' . implode(',', $obsolete) . ')')) {
-                throw new \RuntimeException('Could not remove permission.');
-            }
-
-            return $this->groupIds($name, $itemId, $moduleId) === $desired
-                ? GroupPermissionSynchronizer::REPLACED : GroupPermissionSynchronizer::RESTORE_FAILED;
-        } catch (\Throwable) {
+            // Only remove obsolete rows after verifying the exact expected set.
             $current = $this->groupIds($name, $itemId, $moduleId);
-            if ($current === $original) {
-                return [] === $added ? GroupPermissionSynchronizer::NOT_REMOVED : GroupPermissionSynchronizer::RESTORED;
-            }
-            // Compensate only a partial addition, never overwrite an unexpected edit.
             if (
-                $added !== [] && !array_diff($original, $current) && !array_diff($current, $original, $added)
-                && self::executeWrite($db, $where . '(' . implode(',', $added) . ')')
-                && $this->groupIds($name, $itemId, $moduleId) === $original
+                count($inserted) === count($added)
+                && $current === self::normaliseIds([...$original, ...$desired])
+                && ($obsolete === [] || self::executeWrite($db, $where . '(' . implode(',', $obsolete) . ')'))
+                && $this->groupIds($name, $itemId, $moduleId) === $desired
             ) {
-                return GroupPermissionSynchronizer::RESTORED;
+                return GroupPermissionSynchronizer::REPLACED;
             }
-
-            return GroupPermissionSynchronizer::RESTORE_FAILED;
+        } catch (\Throwable) {
+            // A driver failure can occur after a write. Recheck before trying to undo it.
         }
+
+        $current = $this->groupIds($name, $itemId, $moduleId);
+        if ($current === $original) {
+            return [] === $added ? GroupPermissionSynchronizer::NOT_REMOVED : GroupPermissionSynchronizer::RESTORED;
+        }
+
+        // MyISAM ignores rollback. Undo only confirmed additions while the original
+        // grants remain intact, leaving independent edits for the caller to reconcile.
+        $undo = array_intersect($inserted, $current);
+        if ($undo !== [] && !array_diff($original, $current)) {
+            self::executeWrite($db, $where . '(' . implode(',', $undo) . ')');
+        }
+
+        return $this->groupIds($name, $itemId, $moduleId) === $original
+            ? GroupPermissionSynchronizer::RESTORED : GroupPermissionSynchronizer::RESTORE_FAILED;
     }
 
     /**
