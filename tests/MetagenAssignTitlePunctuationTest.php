@@ -38,6 +38,7 @@ final class MetagenAssignTitlePunctuationTest extends TestCase
         $this->savedOption = $GLOBALS['xoopsOption'] ?? null;
         self::$assigned    = [];
         $GLOBALS['xoopsTpl'] = new class {
+            /** Record the title assigned by Metagen. */
             public function assign(string $name, mixed $value): void
             {
                 MetagenAssignTitlePunctuationTest::$assigned[$name] = $value;
@@ -49,6 +50,16 @@ final class MetagenAssignTitlePunctuationTest extends TestCase
     {
         $GLOBALS['xoopsTpl']    = $this->savedTpl;
         $GLOBALS['xoopsOption'] = $this->savedOption;
+    }
+
+    /** Subclasses can localize the truncation marker. */
+    #[Test]
+    public function descriptionUsesTheSubclassMarker(): void
+    {
+        $custom = new class extends Metagen {
+            public const ELLIPSIS = '***';
+        };
+        self::assertSame('one***', $custom::generateDescription('one two', 2));
     }
 
     private static function title(string $title): string

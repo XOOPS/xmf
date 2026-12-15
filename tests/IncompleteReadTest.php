@@ -15,6 +15,10 @@ use Xmf\Permissions\GroupPermissionSynchronizer;
 use Xmf\Permissions\PermissionReadException;
 
 /**
+ * @category  Test
+ * @package   Xmf
+ * @author    XOOPS Development Team
+ * @link      https://xoops.org
  * @copyright 2000-2026 XOOPS Project (https://xoops.org)
  * @license GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
  */
@@ -44,6 +48,61 @@ final class IncompleteReadTest extends TestCase
         } catch (PermissionReadException $e) {
             self::assertSame($failure, $e->getPrevious());
         }
+    }
+
+    /** Transactional updates remove only obsolete groups and stop on a conflicting edit. */
+    #[Test]
+    public function coreUpdatesRecheckGrantsBeforeRemovingRows(): void
+    {
+        if (!class_exists(\mysqli::class)) {
+            self::markTestSkipped('The core MySQL driver needs mysqli.');
+        }
+        $db = new class extends \XoopsTestStubDatabase {
+            public array $groups = [2, 3];
+            public array $writes = [];
+            public function query(string $sql, ?int $limit = null, ?int $start = null): object
+            {
+                $rows = str_contains($sql, '_LOCK(') ? [[1]]
+                    : array_map(static fn (int $id): array => ['gperm_itemid' => 4, 'gperm_groupid' => $id], $this->groups);
+                return (object) ['rows' => $rows];
+            }
+            public function fetchArray($result): array|false { return array_shift($result->rows) ?? false; }
+            public function isResultSet($result): bool { return is_object($result); }
+            public function freeRecordSet($result): void {}
+            public function errno(): int { return 0; }
+            public function exec(string $sql): bool
+            {
+                $this->writes[] = $sql;
+                if (str_starts_with($sql, 'DELETE')) {
+                    $this->groups = array_values(array_diff($this->groups, [2]));
+                }
+                return true;
+            }
+        };
+        $db->conn = new \mysqli();
+        $handler = new class ($db) {
+            public bool $conflict = false;
+            public function __construct(public object $db) {}
+            public function getGroupIds(): array { return []; }
+            public function deleteByModule(): bool { throw new \LogicException('Unexpected blanket deletion'); }
+            public function addRight(string $name, int $item, int $group): bool
+            {
+                $this->db->groups[] = $group;
+                if ($this->conflict) {
+                    $this->db->groups[] = 9;
+                }
+                return true;
+            }
+        };
+        $sync = new GroupPermissionSynchronizer(new CoreGroupPermissionGateway($handler));
+        self::assertSame(GroupPermissionSynchronizer::REPLACED, $sync->synchronizeWithOutcome(1, 'view', 4, [3, 4]));
+        self::assertStringContainsString('gperm_groupid IN (2)', $db->writes[2]);
+        self::assertSame('COMMIT', $db->writes[3]);
+        $db->writes = [];
+        $handler->conflict = true;
+        self::assertSame(GroupPermissionSynchronizer::RESTORE_FAILED, $sync->synchronizeWithOutcome(1, 'view', 4, [5]));
+        self::assertSame('ROLLBACK', $db->writes[2]);
+        self::assertContains(9, $db->groups);
     }
 
     #[Test]

@@ -100,6 +100,10 @@ abstract class XoopsMySQLDatabase extends XoopsDatabase
     public function isResultSet($result) {}
 }
 
+class XoopsMySQLDatabaseProxy extends XoopsMySQLDatabase
+{
+}
+
 class XoopsDatabaseFactory
 {
     /**

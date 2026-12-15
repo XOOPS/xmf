@@ -78,6 +78,7 @@ class PathGuardTest extends TestCase
         ];
     }
 
+    /** Reject ambiguous components before looking up the path. */
     #[DataProvider('deviceOrStrippedNames')]
     public function testADeviceNameOrAStrippedEndIsRefusedInEveryComponent(string $relative): void
     {

@@ -34,6 +34,20 @@ final class GroupPermissionSynchronizerInputTest extends TestCase
     /** @var list<string> */
     private array $calls = [];
 
+    #[Test]
+    public function legacyPermissionHelperReturnsFalseForInvalidTargets(): void
+    {
+        $helper = new class extends \Xmf\Module\Helper\Permission {
+            public function __construct()
+            {
+                $this->mid = 1;
+            }
+        };
+        self::assertFalse($helper->savePermissionForItem('', 0, []));
+        self::assertFalse($helper->savePermissionForItem('  ', 0, []));
+        self::assertFalse($helper->savePermissionForItem('read', -1, []));
+    }
+
     private function gateway(): GroupPermissionGateway
     {
         $calls = &$this->calls;

@@ -46,6 +46,12 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
 
     protected function tearDown(): void
     {
+        $this->stopChildren();
+        $this->removeFixtures();
+    }
+
+    private function stopChildren(): void
+    {
         // A test that failed before finishPhp() leaves its children running: stop them
         // before their files go (the tests release the locks they hold in finally blocks)
         foreach ($this->running as [$process, $pipes]) {
@@ -56,6 +62,10 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
             proc_close($process);
         }
         $this->running = [];
+    }
+
+    private function removeFixtures(): void
+    {
         foreach ([$this->storageDir, $this->storageRoot] as $dir) {
             foreach (@scandir($dir) ?: [] as $entry) {
                 $path = $dir . '/' . $entry;
@@ -340,14 +350,11 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * On a thread-safe build the umask is left
-     * alone, so the staging file is created under the process umask, and only the chmod()
-     * check makes it owner-only before the first key byte. Under umask 0 it is created
-     * 0666; with chmod() disabled no key byte goes in, as the other test shows.
+     * A thread-safe build must not change the shared umask.
      */
-    public function testOnAThreadSafeBuildTheStagingFileIsCreatedUnderTheProcessUmask()
+    public function testThreadSafeStagingStartsOwnerOnly()
     {
-        $this->assertSame(0666, $this->modeOfAStoppedStagingFile(1), 'created under umask 0');
+        $this->assertSame(0600, $this->modeOfAStoppedStagingFile(1));
     }
 
     /**
@@ -376,9 +383,7 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * umask() disabled. The staging file is created under
-     * the process umask, and the chmod() check still makes it owner-only before the
-     * first key byte: keys are written, with mode 0600.
+     * Without umask(), secure creation and chmod() still protect the key.
      */
     public function testDisabledUmaskStillWritesOwnerOnlyKeys()
     {
@@ -835,16 +840,29 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
      */
     public function testAHardLinkCreatorWaitsWhileTheLockIsHeld()
     {
+        $recorder = $this->storageRoot . '/flock.php';
+        file_put_contents($recorder, <<<'PHP'
+            <?php
+            namespace Xmf\Key;
+            function flock($handle, int $operation): bool
+            {
+                if ($operation === LOCK_EX) {
+                    touch($GLOBALS['ready']);
+                }
+                return \flock($handle, $operation);
+            }
+            PHP);
         $children = [];
         $lock = $this->holdLock();
         try {
             foreach ([['-d', 'disable_functions=link'], []] as $i => $php) {
-                $children[] = $this->startPhp('$stored = $storage->saveIfAbsent(' . var_export($this->testKey, true) . ", 'key-$i');\n"
+                $children[] = $this->startPhp('require ' . var_export($recorder, true) . '; $stored = $storage->saveIfAbsent(' . var_export($this->testKey, true) . ", 'key-$i');\n"
                     . 'echo json_encode([$stored, $storage->fetch(' . var_export($this->testKey, true) . ")]);\n", $php);
             }
             $staged = $this->awaitStaging(2);
-            // Time to publish for a creator that would not wait; the negative needs it.
-            usleep(200000);
+            foreach ($children as $child) {
+                $this->awaitReady($child);
+            }
             clearstatcache();
             $this->assertFileDoesNotExist($this->keyFile(), 'no creator published while the lock was held');
             $this->assertCount(2, $staged, 'both creators wait with their staging files written');
@@ -855,8 +873,8 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertOneCreatorWon(array_map(fn (array $child) => $this->finishPhp($child), $children));
     }
 
-    /** Where the lock cannot be taken, a hard link still creates the key. */
-    public function testWithoutTheLockAHardLinkStillCreates()
+    /** A lockless creator must never race a rename-only creator. */
+    public function testWithoutTheLockAHardLinkCannotPublish()
     {
         $this->hardLinksOrSkip();
         $r =$this->withDisabled('flock', [
@@ -864,9 +882,9 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
             'again'        => "\$storage->saveIfAbsent('x-safety-key', 'other')",
         ]);
 
-        $this->assertSame([true, false], array_column($r, 0));
-        $this->assertSame([0, 0], array_map('count', array_column($r, 1)));
-        $this->assertSame('data', $this->object->fetch($this->testKey));
+        $this->assertSame([false, false], array_column($r, 0));
+        $this->assertSame([1, 1], array_map('count', array_column($r, 1)));
+        $this->assertFalse($this->object->fetch($this->testKey));
     }
 
     /** Without hard links, the lock serializes creators: still one key. */
@@ -931,6 +949,26 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         clearstatcache();
         $this->assertFalse(is_link($this->keyFile()));
         $this->assertFileDoesNotExist($this->storageRoot . '/nothing.php');
+    }
+
+    public function testRepairAcceptsAnIntegerName(): void
+    {
+        self::assertTrue($this->object->replaceIfDamaged(42, 'new'));
+        self::assertSame('new', $this->object->fetch(42));
+    }
+
+    public function testARepairOnTheSecondValidationWins(): void
+    {
+        $this->assertTrue($this->object->save($this->testKey, 'old'));
+        $checks = 0;
+        $outer = $this->object->replaceIfDamaged($this->testKey, 'outer', function () use (&$checks): bool {
+            if (++$checks === 2) {
+                self::assertTrue($this->object->replaceIfDamaged($this->testKey, 'inner', static fn (): bool => false));
+            }
+            return false;
+        });
+        self::assertFalse($outer);
+        self::assertSame('inner', $this->object->fetch($this->testKey));
     }
 
     /** The lock is free again after the re-entrant path, also when the check throws. */

@@ -150,8 +150,12 @@ XMF is included in XOOPS 2.5.8+ as a core library. No separate installation need
 # Install dependencies
 composer install
 
-# Run tests
+# Run the standalone Unit and Behavior suites
 composer test
+
+# With XOOPS_CORE_BOOTSTRAP set to the absolute path of the core tests/bootstrap.php
+# run the seven core-dependent files against this checkout
+composer test:core
 
 # Static analysis
 composer analyse

@@ -81,7 +81,8 @@ final readonly class GroupPermissionSynchronizer
      * tell "nothing changed" (READ_FAILED, LOCK_TIMEOUT, NOT_REMOVED, RESTORED) from "check
      * the item" (RESTORE_FAILED).
      *
-     * Order: read, add the missing grants, delete the item's grants, add the requested ones; a
+     * Core MySQL connections lock the rows in a transaction and delete only obsolete
+     * groups. Other gateways read, add missing grants, delete and re-add the desired set. A
      * failed write puts the original grants back. When adding the missing grants or the delete
      * fails, the grants are read again first: if they still are the original ones nothing is
      * deleted, and if that read fails nothing is deleted either (RESTORE_FAILED). With the core gateway
@@ -117,7 +118,12 @@ final readonly class GroupPermissionSynchronizer
             return $replace();
         }
 
-        $run = $this->gateway->withItemLock($moduleId, $itemId, $replace);
+        $gateway = $this->gateway;
+        $run = $gateway->withItemLock(
+            $moduleId,
+            $itemId,
+            fn (): string => $gateway->replaceOnConnection($permissionName, $itemId, $moduleId, $desired) ?? $replace(),
+        );
 
         return $run['locked'] && is_string($run['result']) ? $run['result'] : self::LOCK_TIMEOUT;
     }

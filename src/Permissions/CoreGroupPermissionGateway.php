@@ -30,6 +30,8 @@ namespace Xmf\Permissions;
  */
 final readonly class CoreGroupPermissionGateway implements GroupPermissionGateway
 {
+    use \Xmf\Database\WriteStatementTrait;
+
     /** Seconds withItemLock() waits for another writer of the same item. */
     private const LOCK_TIMEOUT = 10;
 
@@ -222,13 +224,125 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
         return ['locked' => false, 'result' => null];
     }
 
-    /** RELEASE_LOCK; an error is dropped, as the server drops a named lock with its session. */
+    /** Keep the operation's outcome. Never blindly retry a release on a reentrant session. */
     private static function release(object $db, string $name): void
     {
         try {
-            self::scalar($db, sprintf('SELECT RELEASE_LOCK(%s)', $name));
+            if (1 === self::scalar($db, sprintf('SELECT RELEASE_LOCK(%s)', $name))) {
+                return;
+            }
         } catch (\Throwable) {
-            // Keep the outcome of the operation, or of the failed lock.
+            // Report the lost answer below.
+        }
+        error_log('XMF could not confirm permission lock release. Close the database session.');
+    }
+
+    /**
+     * Replace grants on the core connection under the item lock. Return null
+     * for a handler that needs the portable gateway protocol.
+     *
+     * @internal
+     * @param list<int> $desired
+     */
+    public function replaceOnConnection(string $name, int $itemId, int $moduleId, array $desired): ?string
+    {
+        $db = $this->db();
+        if (null === $db || !((get_object_vars($db)['conn'] ?? null) instanceof \mysqli)) {
+            return null;
+        }
+
+        // Core's exec() does not enforce the proxy's request policy.
+        if ($db instanceof \XoopsMySQLDatabaseProxy && !$db->allowWebChanges) {
+            return GroupPermissionSynchronizer::READ_FAILED;
+        }
+
+        $desired = self::normaliseIds($desired);
+        // SET TRANSACTION refuses an active transaction before START could commit caller work.
+        try {
+            if (!self::executeWrite($db, 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') || !self::executeWrite($db, 'START TRANSACTION')) {
+                return GroupPermissionSynchronizer::READ_FAILED;
+            }
+        } catch (\Throwable) {
+            return GroupPermissionSynchronizer::READ_FAILED;
+        }
+
+        $failure = GroupPermissionSynchronizer::READ_FAILED;
+        try {
+            $original = $this->readRights($name, $moduleId, $itemId, true)[$itemId] ?? [];
+            $failure = GroupPermissionSynchronizer::RESTORE_FAILED;
+            $outcome = $original === $desired
+                ? GroupPermissionSynchronizer::UNCHANGED
+                : $this->updateGrants($db, $name, $itemId, $moduleId, $original, $desired);
+            if (in_array($outcome, [GroupPermissionSynchronizer::UNCHANGED, GroupPermissionSynchronizer::REPLACED], true)) {
+                if (self::executeWrite($db, 'COMMIT')) {
+                    return $outcome;
+                }
+            } else {
+                $failure = $outcome;
+            }
+        } catch (\Throwable) {
+            // Preserve a read failure or an uncertain write, then try to end the transaction.
+        }
+        try {
+            if (self::executeWrite($db, 'ROLLBACK')) {
+                return $failure;
+            }
+        } catch (\Throwable) {
+            // The driver could not confirm a rollback.
+        }
+
+        return GroupPermissionSynchronizer::RESTORE_FAILED;
+    }
+
+    /**
+     * InnoDB holds the rows until commit. MyISAM ignores rollback, so add first
+     * and remove only obsolete rows. Never clear and rebuild the entire item.
+     *
+     * @param list<int> $original
+     * @param list<int> $desired
+     */
+    private function updateGrants(\XoopsMySQLDatabase $db, string $name, int $itemId, int $moduleId, array $original, array $desired): string
+    {
+        $added = array_diff($desired, $original);
+        $obsolete = array_diff($original, $desired);
+        $where = sprintf(
+            'DELETE FROM %s WHERE gperm_name = %s AND gperm_itemid = %d AND gperm_modid = %d AND gperm_groupid IN ',
+            self::quoteIdentifier($db->prefix('group_permission')),
+            $db->quote($name),
+            $itemId,
+            $moduleId,
+        );
+        try {
+            foreach ($added as $groupId) {
+                if (!$this->add($name, $itemId, $groupId, $moduleId)) {
+                    throw new \RuntimeException('Could not add permission.');
+                }
+            }
+            // Detect an edit by a form that did not take our advisory lock.
+            if ($this->groupIds($name, $itemId, $moduleId) !== self::normaliseIds([...$original, ...$desired])) {
+                return GroupPermissionSynchronizer::RESTORE_FAILED;
+            }
+            if ($obsolete !== [] && !self::executeWrite($db, $where . '(' . implode(',', $obsolete) . ')')) {
+                throw new \RuntimeException('Could not remove permission.');
+            }
+
+            return $this->groupIds($name, $itemId, $moduleId) === $desired
+                ? GroupPermissionSynchronizer::REPLACED : GroupPermissionSynchronizer::RESTORE_FAILED;
+        } catch (\Throwable) {
+            $current = $this->groupIds($name, $itemId, $moduleId);
+            if ($current === $original) {
+                return [] === $added ? GroupPermissionSynchronizer::NOT_REMOVED : GroupPermissionSynchronizer::RESTORED;
+            }
+            // Compensate only a partial addition, never overwrite an unexpected edit.
+            if (
+                $added !== [] && !array_diff($original, $current) && !array_diff($current, $original, $added)
+                && self::executeWrite($db, $where . '(' . implode(',', $added) . ')')
+                && $this->groupIds($name, $itemId, $moduleId) === $original
+            ) {
+                return GroupPermissionSynchronizer::RESTORED;
+            }
+
+            return GroupPermissionSynchronizer::RESTORE_FAILED;
         }
     }
 
@@ -282,7 +396,7 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
      *
      * @throws PermissionReadException when the query failed
      */
-    private function readRights(string $permissionName, int $moduleId, ?int $itemId): array
+    private function readRights(string $permissionName, int $moduleId, ?int $itemId, bool $forUpdate = false): array
     {
         $db = $this->db();
         if (null === $db) {
@@ -296,6 +410,9 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
         );
         if (null !== $itemId) {
             $sql .= sprintf(' AND gperm_itemid = %d', $itemId);
+        }
+        if ($forUpdate) {
+            $sql .= ' FOR UPDATE';
         }
         $failure = null;
         try {

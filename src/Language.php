@@ -94,7 +94,7 @@ class Language
         }
         $path = \XOOPS_ROOT_PATH . '/' . (('' === $domain || '0' === $domain || 'global' === $domain) ? ''
             : "modules/{$domain}/") . 'language';
-        if (str_contains($path, "\0") || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
+        if (preg_match('/[[:cntrl:]]/', $path . $language . $name) || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
             return [];
         }
         $files = [];
@@ -136,8 +136,10 @@ class Language
         if (preg_match('/[[:cntrl:]]/i', $filename)) {
             throw new \InvalidArgumentException('Security check: Illegal character in filename');
         }
+        // PathGuard supplied a canonical path. Refuse a changed target at include time.
+        clearstatcache(true);
         $realPath = realpath($filename);
-        if ($realPath === false) {
+        if ($realPath === false || str_replace('\\', '/', $realPath) !== str_replace('\\', '/', $filename)) {
             return false;
         }
         $allowedDir = defined('XOOPS_ROOT_PATH') ? realpath(\XOOPS_ROOT_PATH) : false;

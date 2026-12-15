@@ -38,13 +38,19 @@
     }
   },
   "autoload-dev": {
+    "exclude-from-classmap": [
+      "/tests/ModuleConfigTest.php",
+      "/tests/unit/Module/fixtures/"
+    ],
     "psr-4": {
-      "Xmf\\Test\\": "tests/unit/"
+      "Xmf\\Test\\": "tests/unit/",
+      "Xmf\\Tests\\": "tests/"
     }
   },
   "scripts": {
     "test": "phpunit --colors=always",
     "phpunit": "phpunit --colors=always",
+    "test:core": "phpunit --no-configuration --bootstrap tests/core-bootstrap.php tests/GenericHelperConfigTest.php tests/I18n/Security/PathGuardAnchorTest.php tests/IncompleteReadTest.php tests/ModuleConfigTest.php tests/PermissionForGroupsTest.php tests/XmfAdditionsTest.php tests/XmfConformanceTest.php",
     "lint": "phpcs",
     "analyse": "phpstan analyse",
     "fix": "phpcbf",

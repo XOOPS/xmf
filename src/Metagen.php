@@ -202,7 +202,7 @@ class Metagen
             ++$i;
         }
         $ret = implode(' ', $newWords);
-        // The marker says text was left out: only after a cut.
+        // Keep late binding so subclasses can supply a localized truncation marker.
         $cut = count($words) > count($newWords);
         if (function_exists('mb_strlen')) {
             $len = mb_strlen($ret, static::ENCODING);

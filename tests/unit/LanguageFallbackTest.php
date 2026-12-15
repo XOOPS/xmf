@@ -11,6 +11,11 @@ use Xmf\Language;
 /**
  * Language::load() with an English fallback that cannot be used. Each test defines
  * XOOPS_ROOT_PATH, so it runs in a process of its own.
+ *
+ * @category  Test
+ * @package   Xmf
+ * @author    XOOPS Development Team
+ * @link      https://xoops.org
  */
 final class LanguageFallbackTest extends TestCase
 {
@@ -88,6 +93,27 @@ final class LanguageFallbackTest extends TestCase
             rmdir($root . '/language');
             rmdir($root);
             rmdir($outside);
+            rmdir($base);
+        }
+    }
+
+    /** Missing or invalid names return false even when the English folder exists. */
+    #[RunInSeparateProcess]
+    public function testInvalidNameAndValidFallback(): void
+    {
+        $base = sys_get_temp_dir() . '/xmf-language-' . bin2hex(random_bytes(6));
+        mkdir($base . '/language/english', 0700, true);
+        file_put_contents($base . '/language/english/fallback.php', '<?php return true;');
+        try {
+            define('XOOPS_ROOT_PATH', $base);
+            foreach (['missing', "missing\n", "missing\0", "missing\t"] as $name) {
+                self::assertFalse(Language::load($name));
+            }
+            self::assertTrue(Language::load('fallback', '', 'missing'));
+        } finally {
+            unlink($base . '/language/english/fallback.php');
+            rmdir($base . '/language/english');
+            rmdir($base . '/language');
             rmdir($base);
         }
     }
