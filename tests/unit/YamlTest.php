@@ -63,6 +63,29 @@ class YamlTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($inputArray, $outputArray);
     }
 
+    public function testWrappedUtf8SurvivesAllThreeLineEndings(): void
+    {
+        // Each character contains 0x85 as a UTF-8 continuation byte.
+        $values = ['arabic' => "\u{0645}", 'cyrillic' => "\u{0445}", 'latin' => "\u{00C5}", 'cjk' => "\u{5145}"];
+        $wrapped = Yaml::dumpWrapped($values);
+        self::assertIsString($wrapped);
+        foreach (["\n", "\r\n", "\r"] as $separator) {
+            self::assertSame($values, Yaml::loadWrapped(str_replace("\n", $separator, $wrapped)));
+        }
+    }
+
+    public function testReadWrappedPreservesUtf8FromDisk(): void
+    {
+        $input = ['text' => "\u{0645} \u{0445} \u{00C5} \u{5145}"];
+        $file = tempnam(sys_get_temp_dir(), 'xmf-yaml-');
+        try {
+            self::assertNotFalse(Yaml::saveWrapped($input, $file));
+            self::assertSame($input, Yaml::readWrapped($file));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testDumpAndLoadWrappedStress()
     {
         $inputArray = array('start' => '---', 'end' => '...', 'misc' => 'stuff');

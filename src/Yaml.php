@@ -198,7 +198,7 @@ class Yaml
     public static function loadWrapped($yamlString)
     {
         try {
-            $lines = preg_split('/\R/', $yamlString);
+            $lines = preg_split('/\r\n|\n|\r/', $yamlString);
             if ($lines === false) {
                 trigger_error('Failed to split wrapped YAML content', E_USER_WARNING);
                 return false;
