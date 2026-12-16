@@ -895,10 +895,13 @@ class FileStorage implements StorageInterface
                 // build, where other requests can share the process. A function named in
                 // disable_functions does not exist, and calling it throws.
                 $umask = ('\\' !== DIRECTORY_SEPARATOR && !PHP_ZTS && function_exists('umask')) ? umask(0077) : null;
+                $handle = false;
                 try {
                     if (null === $umask && '\\' !== DIRECTORY_SEPARATOR) {
                         $created = self::createPrivateStage($temp);
-                        $handle = $created ? fopen($temp, 'r+b') : false;
+                        if ($created) {
+                            $handle = fopen($temp, 'r+b');
+                        }
                     } else {
                         $handle = fopen($temp, 'x');
                     }
