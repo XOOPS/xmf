@@ -24,6 +24,7 @@ use Xmf\Request;
  */
 final class XmfAdditionsTest extends TestCase
 {
+    /** Only module information constants participate in reverse translation. */
     #[Test]
     public function reverseLookupUsesOnlyTheModuleInfoPrefix(): void
     {
@@ -183,12 +184,15 @@ final class XmfAdditionsTest extends TestCase
     #[Test]
     public function genericHelperInitConfigFallsBackToConfigHandlerWhenModuleConfigGlobalIsNull(): void
     {
-        $repoRoot = dirname(__DIR__, 5);
+        $autoload = dirname(__DIR__) . '/vendor/autoload.php';
+        if (!is_file($autoload)) {
+            $autoload = XOOPS_PATH . '/vendor/autoload.php';
+        }
         $script = <<<'PHP'
 <?php
-define('XOOPS_ROOT_PATH', __REPO_ROOT__ . '/htdocs');
+define('XOOPS_ROOT_PATH', __CORE_ROOT__);
 define('XOOPS_PATH', XOOPS_ROOT_PATH . '/xoops_lib');
-require_once XOOPS_PATH . '/vendor/autoload.php';
+require_once __AUTOLOAD__;
 
 $systemModule = new class {
     public function getVar(string $key, string $fmt = 's')
@@ -248,7 +252,10 @@ echo json_encode([
 ], JSON_THROW_ON_ERROR);
 PHP;
 
-        $script = str_replace('__REPO_ROOT__', var_export($repoRoot, true), $script);
+        $script = strtr($script, [
+            '__CORE_ROOT__' => var_export(XOOPS_ROOT_PATH, true),
+            '__AUTOLOAD__' => var_export($autoload, true),
+        ]);
         $tmp = tempnam(sys_get_temp_dir(), 'xoops_xmf_cfg_');
         self::assertNotFalse($tmp);
         file_put_contents($tmp, $script);

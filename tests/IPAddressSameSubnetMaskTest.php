@@ -44,6 +44,7 @@ final class IPAddressSameSubnetMaskTest extends TestCase
     #[Test]
     public function digitStringsAreAccepted(): void
     {
+        self::assertTrue((new IPAddress('192.168.1.10'))->sameSubnet('192.168.1.99', '024', '064'));
         // Configuration values arrive as strings.
         $ip = new IPAddress('192.168.1.10');
         self::assertTrue($ip->sameSubnet('192.168.1.99', '24', '64'));
@@ -68,6 +69,7 @@ final class IPAddressSameSubnetMaskTest extends TestCase
     public static function badMaskProvider(): array
     {
         return [
+            'too many digits' => ['0024'],
             'fraction'       => ['1.5'],
             'float'          => [1.5],
             'trailing junk'  => ['24abc'],

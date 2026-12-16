@@ -123,10 +123,8 @@ class Highlighter
      * position the longest wins; a match that starts earlier is kept even when a longer term
      * starts inside it. Matching ignores case; in text that is not valid UTF-8, only for ASCII
      * letters, and a match there never splits a valid character. In valid text a term that is
-     * not valid UTF-8 is left out. The method throws nothing of its own. Where PCRE cannot
-     * compile the pattern (a term too long, for one) PHP raises its warning, and where it cannot
-     * finish matching (a backtracking limit) it raises none; either way the text is returned
-     * escaped, without highlights.
+     * not valid UTF-8 is left out. If PCRE cannot compile the combined
+     * pattern, retry without the longest term. A matching error returns escaped text.
      *
      * @param string|string[] $words words to highlight; a string is split at ASCII white space
      *                               (space, tab, line breaks, vertical tab, form feed)
@@ -137,6 +135,38 @@ class Highlighter
      * @return string escaped HTML with the highlights
      */
     public static function applyPlainText(string|array $words, string $body, string $pre = '<mark>', string $post = '</mark>'): string
+    {
+        $unicode = preg_match('//u', $body) === 1;
+        $terms = self::plainTerms($words, $unicode);
+        $escape = static fn (string $piece): string => htmlspecialchars($piece, ENT_QUOTES | ENT_SUBSTITUTE, self::ENCODING);
+        $pieces = false;
+        while ($terms !== []) {
+            $pattern = self::plainPattern($terms, $unicode);
+            $pieces = @preg_split($pattern, $body, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if (false !== $pieces || PREG_INTERNAL_ERROR !== preg_last_error()) {
+                break;
+            }
+            // Compiled size depends on PCRE and the matching mode. At most MAX_TERMS attempts.
+            array_shift($terms);
+        }
+        if (false === $pieces) {
+            return $escape($body);
+        }
+        $html = '';
+        foreach ($pieces as $index => $piece) {
+            // preg_split puts the captured matches at the odd positions
+            $html .= 1 === $index % 2 ? $pre . $escape($piece) . $post : $escape($piece);
+        }
+
+        return $html;
+    }
+
+    /**
+     * @param string|string[] $words
+     * @return string[]
+     * @phpstan-return list<string>
+     */
+    private static function plainTerms(string|array $words, bool $unicode): array
     {
         if (!is_array($words)) {
             // ASCII white space only: under a locale such as Windows-1252, "\s" also matches the
@@ -151,10 +181,9 @@ class Highlighter
         // term, "İ" and "i̇" two). symfony/polyfill-mbstring has no MB_CASE_FOLD_SIMPLE: there
         // only ASCII case variants share a slot, as in the bytewise mode (a non-ASCII case
         // variant takes its own slot; the highlight is the same).
-        $unicode = preg_match('//u', $body) === 1;
         $terms = [];
         foreach ($words as $word) {
-            if ($unicode && preg_match('//u', $word) !== 1) {
+            if (strlen($word) > 65535 || ($unicode && preg_match('//u', $word) !== 1)) {
                 continue;
             }
             $key = $unicode && \defined('MB_CASE_FOLD_SIMPLE')
@@ -164,10 +193,6 @@ class Highlighter
                 $terms[$key] = $word;
             }
         }
-        $escape = static fn (string $piece): string => htmlspecialchars($piece, ENT_QUOTES | ENT_SUBSTITUTE, self::ENCODING);
-        if ($terms === []) {
-            return $escape($body);
-        }
         // longest first, in what the matcher steps over: simple case folding maps one character
         // to one, so under "/iu" a term matches as many characters as it has ("K" (Kelvin, 3
         // bytes) matches one, "ka" two)
@@ -175,7 +200,15 @@ class Highlighter
             ? static fn (string $term): int => (int) preg_match_all('/./su', $term)
             : static fn (string $term): int => strlen($term);
         usort($terms, static fn (string $a, string $b): int => $length($b) <=> $length($a));
-        $terms = array_slice($terms, 0, self::MAX_TERMS);
+        return array_slice($terms, 0, self::MAX_TERMS);
+    }
+
+    /**
+     * @param string[] $terms
+     * @phpstan-param list<string> $terms
+     */
+    private static function plainPattern(array $terms, bool $unicode): string
+    {
         if ($unicode) {
             $pattern = '/(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $terms)) . ')/iu';
         } else {
@@ -196,17 +229,8 @@ class Highlighter
                 ? '/(?!' . self::INSIDE_A_CHARACTER . ')' . $alternation . '(?!' . self::INSIDE_A_CHARACTER . ')/'
                 : '/' . $alternation . '/';
         }
-        $pieces = preg_split($pattern, $body, -1, PREG_SPLIT_DELIM_CAPTURE);
-        if (false === $pieces) {
-            return $escape($body);
-        }
-        $html = '';
-        foreach ($pieces as $index => $piece) {
-            // preg_split puts the captured matches at the odd positions
-            $html .= 1 === $index % 2 ? $pre . $escape($piece) . $post : $escape($piece);
-        }
 
-        return $html;
+        return $pattern;
     }
 
     /**

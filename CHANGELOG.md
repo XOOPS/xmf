@@ -1,5 +1,21 @@
 # XMF ChangeLog
 
+## [Unreleased]
+
+### Fixed
+
+* Language loading rejects control characters and checks that the resolved path still matches at include time.
+* Plain-text highlighting retains short terms when an oversized pattern fails to compile. Terms over 65,535 bytes are ignored.
+* The permission helper returns false for blank names and negative item IDs. The strict synchronizer still throws for invalid targets.
+* Core MySQLi connections lock permission rows and remove only obsolete groups. InnoDB commits the change as one transaction. Updates inside active caller transactions are refused to avoid implicitly committing them. MyISAM can still expose intermediate grants. Concurrent edits outside the lock protocol can require reconciliation. Check the item after `RESTORE_FAILED`. An unconfirmed lock release is logged. Recycle the affected database session.
+* Key creation requires the per-key lock, even when hard links work. A successful nested repair takes precedence. Dangling links use disk metadata when available. POSIX builds without a private umask use an owner-only temporary file.
+
+### Upgrade notes
+
+* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. Keep the parent directories under trusted control. POSIX thread-safe builds and installations without `umask()` require a key directory owned by the PHP account with no group or other write access (use mode 0700). Writes fail if `lstat()`, `posix_geteuid()`, `tempnam()` or `rename()` is unavailable. Windows uses the directory ACL.
+* Since 1.4.0, string subnet masks accept one to three decimal digits after trimming. Use `24` or `024` instead of `0024`.
+* The existing `Metagen::ELLIPSIS` subclass override remains supported.
+
 ## [1.4.1] - 2026-12-12
 
 ### Bug Fixes

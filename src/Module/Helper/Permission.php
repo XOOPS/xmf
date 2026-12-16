@@ -204,7 +204,7 @@ class Permission extends AbstractHelper
         // Read, replace and restore through the checked synchronizer: an unreadable current
         // state writes nothing, and a failed insert puts the previous grants back.
         $gperm_name = (string) $gperm_name;
-        if ((int) $this->mid < 1 || '' === $gperm_name) {
+        if ((int) $this->mid < 1 || $gperm_itemid < 0 || '' === trim($gperm_name)) {
             return false;
         }
 

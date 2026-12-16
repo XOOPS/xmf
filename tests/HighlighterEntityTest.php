@@ -24,6 +24,18 @@ use Xmf\Highlighter;
 final class HighlighterEntityTest extends TestCase
 {
     #[Test]
+    public function oversizedTermKeepsUsefulHighlights(): void
+    {
+        $terms = ['new', 'news', str_repeat('x', 70000)];
+        // The individual terms fit but the combined pattern may exceed the PCRE build limit.
+        self::assertSame('<mark>news</mark>', Highlighter::applyPlainText([
+            str_repeat('a', 32000), str_repeat('b', 32000), 'news',
+        ], 'news'));
+        self::assertSame('<mark>News</mark> &amp; events', Highlighter::applyPlainText($terms, 'News & events'));
+        self::assertSame("<mark>News</mark>\u{FFFD}", Highlighter::applyPlainText($terms, "News\xFF"));
+    }
+
+    #[Test]
     public function plainTextKeepsTheLongestThirtyTwoDistinctTerms(): void
     {
         $terms = array_map(static fn (int $n): string => sprintf('tag%02d', $n), range(1, 32));
