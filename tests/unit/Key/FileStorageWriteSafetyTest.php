@@ -382,6 +382,28 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         return fileperms($path) & 0777;
     }
 
+    public function testPrivateStageRequiresAVerifiableDirectoryWithoutOtherWriters(): void
+    {
+        $this->skipOnWindows('Windows uses directory ACLs');
+        $this->assertTrue($this->object->save('old', 'kept'));
+        $calls = [
+            'save' => "\$storage->save('old', 'new')",
+            'create' => "\$storage->saveIfAbsent('fresh', 'new')",
+        ];
+        try {
+            foreach ([[0720, 'umask'], [0702, 'umask'], [0700, 'umask,lstat'], [0700, 'umask,posix_geteuid']] as [$mode, $disabled]) {
+                $this->assertTrue(chmod($this->storageDir, $mode));
+                $result = $this->withDisabled($disabled, $calls);
+                $this->assertSame([false, false], array_column($result, 0));
+                $this->assertSame([1, 1], array_map('count', array_column($result, 1)));
+                $this->assertSame(['fubar-key-old.php'], $this->storedFiles());
+            }
+        } finally {
+            chmod($this->storageDir, 0700);
+        }
+        $this->assertSame('kept', $this->object->fetch('old'));
+    }
+
     /**
      * Without umask(), secure creation and chmod() still protect the key.
      */

@@ -12,7 +12,7 @@
 
 ### Upgrade notes
 
-* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. POSIX thread-safe builds and installations without `umask()` also need `tempnam()` and `rename()`. Windows uses the directory ACL.
+* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. Keep the parent directories under trusted control. POSIX thread-safe builds and installations without `umask()` require a key directory owned by the PHP account with no group or other write access (use mode 0700). Writes fail if `lstat()`, `posix_geteuid()`, `tempnam()` or `rename()` is unavailable. Windows uses the directory ACL.
 * Since 1.4.0, string subnet masks accept one to three decimal digits after trimming. Use `24` or `024` instead of `0024`.
 * The existing `Metagen::ELLIPSIS` subclass override remains supported.
 

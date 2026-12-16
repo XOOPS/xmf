@@ -830,11 +830,23 @@ class FileStorage implements StorageInterface
         return false !== $this->quietly(static fn () => lstat($file));
     }
 
+    /** tempnam() closes its file. Only reopen it in a directory controlled by this account. */
+    private static function canStagePrivately(string $dir): bool
+    {
+        clearstatcache(true, $dir);
+        $entry = function_exists('lstat') ? lstat($dir) : false;
+
+        return false !== $entry && ($entry['mode'] & 0170000) === 0040000
+            && ($entry['mode'] & 0022) === 0
+            && function_exists('posix_geteuid') && $entry['uid'] === posix_geteuid()
+            && is_writable($dir);
+    }
+
     /** Create an owner-only staging file without changing a shared process umask. */
     private static function createPrivateStage(string $temp): bool
     {
         $dir = dirname($temp);
-        if (!function_exists('tempnam') || !function_exists('rename') || !is_writable($dir)) {
+        if (!function_exists('tempnam') || !function_exists('rename') || !self::canStagePrivately($dir)) {
             return false;
         }
         $empty = tempnam($dir, 'xmf');
@@ -862,7 +874,8 @@ class FileStorage implements StorageInterface
      * process, and on a thread-safe build (PHP_ZTS) requests can run as
      * threads of one process, where changing it would reach the others; there
      * it is left alone. On POSIX without a private umask, tempnam() creates
-     * an owner-only empty file. Windows inherits the directory ACL.
+     * an owner-only empty file. This requires a directory owned by the PHP
+     * account with no group or other write access. Windows inherits the directory ACL.
      * Mode 0600 is then set before any key byte is written, and a mode that
      * cannot be set gives no file. Its name ends in ".php" as the key
      * file's does: a web server that serves this directory runs such a file
