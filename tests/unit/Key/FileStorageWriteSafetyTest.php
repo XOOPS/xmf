@@ -174,6 +174,11 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
             . '$storage = new \Xmf\Key\FileStorage(' . var_export($this->storageDir, true) . ", 'fubar');\n"
             . '$ready = ' . var_export($child . '.ready', true) . ";\n"
             . $code);
+        // -n skips the configuration that loads a shared POSIX extension.
+        $extensionDir = (string) ini_get('extension_dir');
+        if ('\\' !== DIRECTORY_SEPARATOR && is_file($extensionDir . '/posix.so')) {
+            array_push($php, '-d', 'extension_dir=' . $extensionDir, '-d', 'extension=posix');
+        }
         $process = proc_open(
             array_merge([PHP_BINARY, '-n'], $php, [$child . '.php']),
             [1 => ['pipe', 'w'], 2 => ['file', $child . '.err', 'w']],
@@ -380,6 +385,19 @@ class FileStorageWriteSafetyTest extends \PHPUnit\Framework\TestCase
         $this->assertFileDoesNotExist($this->keyFile());
 
         return fileperms($path) & 0777;
+    }
+
+    public function testThreadSafeStageRestoresOwnerWriteAccessBeforeOpening(): void
+    {
+        $this->skipOnWindows('Windows uses directory ACLs');
+        $result = $this->finishPhp($this->startPhp($this->asBuild(1) . <<<'PHP'
+            umask(0200);
+            echo json_encode([$storage->save('old', 'kept'), umask()]);
+            PHP));
+
+        $this->assertSame([true, 0200], $result);
+        $this->assertSame('kept', $this->object->fetch('old'));
+        $this->assertSame(0600, fileperms($this->keyFile('old')) & 0777);
     }
 
     public function testPrivateStageRequiresAVerifiableDirectoryWithoutOtherWriters(): void

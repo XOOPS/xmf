@@ -912,25 +912,24 @@ class FileStorage implements StorageInterface
                 try {
                     if (null === $umask && '\\' !== DIRECTORY_SEPARATOR) {
                         $created = self::createPrivateStage($temp);
-                        if ($created) {
-                            $handle = fopen($temp, 'r+b');
-                        }
                     } else {
                         $handle = fopen($temp, 'x');
+                        $created = false !== $handle;
                     }
                 } finally {
                     if (null !== $umask) {
                         umask($umask);
                     }
                 }
-                if (false === $handle) {
-                    return false;
-                }
-                $created = true;
                 try {
-                    // Owner-only before the first key byte; a mode that cannot be set fails the
-                    // write. A function named in disable_functions does not exist.
-                    if (!function_exists('chmod') || !chmod($temp, 0600)) {
+                    // A restrictive umask can remove owner write access even from tempnam().
+                    if (!$created || !function_exists('chmod') || !chmod($temp, 0600)) {
+                        return false;
+                    }
+                    if (false === $handle) {
+                        $handle = fopen($temp, 'r+b');
+                    }
+                    if (false === $handle) {
                         return false;
                     }
                     $written = fwrite($handle, $contents);
@@ -939,7 +938,9 @@ class FileStorage implements StorageInterface
                     // holds back a write error (a full disk, a quota) report it here.
                     return strlen($contents) === $written && (!function_exists('fsync') || fsync($handle));
                 } finally {
-                    fclose($handle);
+                    if (false !== $handle) {
+                        fclose($handle);
+                    }
                 }
             });
         } finally {
