@@ -62,6 +62,11 @@ final class IncompleteReadTest extends TestCase
             public array $groups = [2, 3];
             /** @var list<string> */
             public array $writes = [];
+            /**
+             * Clear the statement log between attempts.
+             *
+             * @return void
+             */
             public function resetWrites(): void
             {
                 $this->writes = [];
@@ -113,12 +118,12 @@ final class IncompleteReadTest extends TestCase
         $sync = new GroupPermissionSynchronizer(new CoreGroupPermissionGateway($handler));
         self::assertSame(GroupPermissionSynchronizer::REPLACED, $sync->synchronizeWithOutcome(1, 'view', 4, [3, 4]));
         self::assertStringContainsString('gperm_groupid IN (2)', $db->writes[2]);
-        self::assertSame('COMMIT', $db->writes[3]);
+        self::assertSame('COMMIT AND NO CHAIN NO RELEASE', $db->writes[3]);
         $db->resetWrites();
         $handler->conflict = true;
         self::assertSame(GroupPermissionSynchronizer::RESTORE_FAILED, $sync->synchronizeWithOutcome(1, 'view', 4, [5]));
         self::assertStringEndsWith('IN (5)', $db->writes[2]);
-        self::assertSame('ROLLBACK', $db->writes[3]);
+        self::assertSame('ROLLBACK AND NO CHAIN NO RELEASE', $db->writes[3]);
         self::assertSame([3, 4, 9], $db->groups);
     }
 

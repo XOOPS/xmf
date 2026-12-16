@@ -52,7 +52,12 @@ final class MetagenAssignTitlePunctuationTest extends TestCase
         $GLOBALS['xoopsOption'] = $this->savedOption;
     }
 
-    /** Subclasses can localize the truncation marker. */
+    /**
+     * Subclasses can localize the truncation marker.
+     *
+     * @return void
+     * @throws \PHPUnit\Framework\AssertionFailedError if the custom marker is ignored
+     */
     #[Test]
     public function descriptionUsesTheSubclassMarker(): void
     {
