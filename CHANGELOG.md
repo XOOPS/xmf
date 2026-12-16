@@ -16,6 +16,11 @@
 * Since 1.4.0, string subnet masks accept one to three decimal digits after trimming. Use `24` or `024` instead of `0024`.
 * The existing `Metagen::ELLIPSIS` subclass override remains supported.
 
+## [1.4.2] - 2026-12-17
+
+### Bug Fixes
+* Preserve UTF-8 text when reading wrapped YAML with LF, CRLF or CR line endings. A byte inside a multibyte character could previously be interpreted as a newline.
+
 ## [1.4.1] - 2026-12-12
 
 ### Bug Fixes
