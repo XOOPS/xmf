@@ -284,7 +284,8 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
                 ? GroupPermissionSynchronizer::UNCHANGED
                 : $this->updateGrants($db, $name, $itemId, $moduleId, $original, $desired);
             if (in_array($outcome, [GroupPermissionSynchronizer::UNCHANGED, GroupPermissionSynchronizer::REPLACED], true)) {
-                if (self::executeWrite($db, 'COMMIT')) {
+                // Override completion_type so the caller keeps an idle session after either outcome.
+                if (self::executeWrite($db, 'COMMIT AND NO CHAIN NO RELEASE')) {
                     return $outcome;
                 }
             } else {
@@ -294,7 +295,7 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
             // Preserve a read failure or an uncertain write, then try to end the transaction.
         }
         try {
-            if (self::executeWrite($db, 'ROLLBACK')) {
+            if (self::executeWrite($db, 'ROLLBACK AND NO CHAIN NO RELEASE')) {
                 return $failure;
             }
         } catch (\Throwable) {

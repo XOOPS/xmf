@@ -4,15 +4,15 @@
 
 ### Fixed
 
-* Language loading rejects control characters and checks that the resolved path still matches at include time.
+* Language loading rejects control characters and checks that the resolved path still matches at include time. Keep language directories and their parents writable only by trusted administrators.
 * Plain-text highlighting retains short terms when an oversized pattern fails to compile. Terms over 65,535 bytes are ignored.
 * The permission helper returns false for blank names and negative item IDs. The strict synchronizer still throws for invalid targets.
-* Core MySQLi connections lock permission rows and remove only obsolete groups. InnoDB commits the change as one transaction. Updates inside active caller transactions are refused to avoid implicitly committing them. MyISAM can still expose intermediate grants. Concurrent edits outside the lock protocol can require reconciliation. Check the item after `RESTORE_FAILED`. An unconfirmed lock release is logged. Recycle the affected database session.
+* Core MySQLi connections lock permission rows and remove only obsolete groups. InnoDB commits the change as one transaction. Completing a permission update leaves the connection open without chaining another transaction, regardless of the session's `completion_type`. Updates inside active caller transactions are refused to avoid implicitly committing them. MyISAM can still expose intermediate grants. Concurrent edits outside the lock protocol can require reconciliation. Check the item after `RESTORE_FAILED`. An unconfirmed lock release is logged. Recycle the affected database session.
 * Key creation requires the per-key lock, even when hard links work. A successful nested repair takes precedence. Dangling links use disk metadata when available. POSIX builds without a private umask use an owner-only temporary file.
 
 ### Upgrade notes
 
-* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. Keep the parent directories under trusted control. POSIX thread-safe builds and installations without `umask()` require a key directory owned by the PHP account with no group or other write access (use mode 0700). Writes fail if `lstat()`, `posix_geteuid()`, `tempnam()` or `rename()` is unavailable. Windows uses the directory ACL.
+* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. Keep the parent directories under trusted control. POSIX thread-safe builds and installations without `umask()` require a key directory owned by the PHP account with no group or other write access (use mode 0700). Writes fail if `lstat()`, `posix_geteuid()` from `ext-posix`, `tempnam()` or `rename()` is unavailable. Windows uses the directory ACL.
 * Since 1.4.0, string subnet masks accept one to three decimal digits after trimming. Use `24` or `024` instead of `0024`.
 * The existing `Metagen::ELLIPSIS` subclass override remains supported.
 
