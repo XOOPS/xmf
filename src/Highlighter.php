@@ -163,7 +163,8 @@ class Highlighter
 
     /**
      * @param string|string[] $words
-     * @return list<string>
+     * @return string[]
+     * @phpstan-return list<string>
      */
     private static function plainTerms(string|array $words, bool $unicode): array
     {
@@ -202,7 +203,10 @@ class Highlighter
         return array_slice($terms, 0, self::MAX_TERMS);
     }
 
-    /** @param list<string> $terms */
+    /**
+     * @param string[] $terms
+     * @phpstan-param list<string> $terms
+     */
     private static function plainPattern(array $terms, bool $unicode): string
     {
         if ($unicode) {

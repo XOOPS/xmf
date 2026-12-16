@@ -58,8 +58,14 @@ final class IncompleteReadTest extends TestCase
             self::markTestSkipped('The core MySQL driver needs mysqli.');
         }
         $db = new class extends \XoopsTestStubDatabase {
+            /** @var list<int> */
             public array $groups = [2, 3];
+            /** @var list<string> */
             public array $writes = [];
+            public function resetWrites(): void
+            {
+                $this->writes = [];
+            }
             public function query(string $sql, ?int $limit = null, ?int $start = null): object
             {
                 $rows = str_contains($sql, '_LOCK(') ? [[1]]
@@ -108,7 +114,7 @@ final class IncompleteReadTest extends TestCase
         self::assertSame(GroupPermissionSynchronizer::REPLACED, $sync->synchronizeWithOutcome(1, 'view', 4, [3, 4]));
         self::assertStringContainsString('gperm_groupid IN (2)', $db->writes[2]);
         self::assertSame('COMMIT', $db->writes[3]);
-        $db->writes = [];
+        $db->resetWrites();
         $handler->conflict = true;
         self::assertSame(GroupPermissionSynchronizer::RESTORE_FAILED, $sync->synchronizeWithOutcome(1, 'view', 4, [5]));
         self::assertStringEndsWith('IN (5)', $db->writes[2]);

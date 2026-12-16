@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xmf\Test\Permissions;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -20,63 +21,48 @@ use Xmf\Permissions\GroupPermissionSynchronizer as Sync;
  */
 final class PermissionTransactionTest extends TestCase
 {
-    /** Keep the stand-in for the global core class local to this process. */
+    private const ISOLATION = 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ';
+
+    /**
+     * Each row starts with grants 2 and 3. The stub models immediate writes,
+     * so a failed commit leaves the final state unconfirmed.
+     *
+     * @return iterable<string, array{string, list<int>, string, list<int>, string|null}>
+     */
+    public static function outcomes(): iterable
+    {
+        yield 'read-only request' => ['denied', [4], Sync::READ_FAILED, [2, 3], null];
+        yield 'already granted' => ['', [3, 2], Sync::UNCHANGED, [2, 3], 'COMMIT'];
+        yield 'replace obsolete grant' => ['', [3, 4], Sync::REPLACED, [3, 4], 'COMMIT'];
+        yield 'undo partial addition' => ['', [5, 6], Sync::RESTORED, [2, 3], 'ROLLBACK'];
+        yield 'refused start' => ['START', [5], Sync::READ_FAILED, [2, 3], 'START TRANSACTION'];
+        yield 'isolation error' => ['throw-SET', [5], Sync::READ_FAILED, [2, 3], self::ISOLATION];
+        yield 'failed read' => ['read', [5], Sync::READ_FAILED, [2, 3], 'ROLLBACK'];
+        yield 'refused deletion' => ['DELETE', [3], Sync::NOT_REMOVED, [2, 3], 'ROLLBACK'];
+        yield 'rollback error' => ['throw-ROLLBACK', [6], Sync::RESTORE_FAILED, [2, 3], 'ROLLBACK'];
+        yield 'commit error' => ['throw-COMMIT', [], Sync::RESTORE_FAILED, [], 'ROLLBACK'];
+    }
+
+    /**
+     * Keep the stand-in for the global core class local to each scenario.
+     *
+     * @param list<int> $desired
+     * @param list<int> $remaining
+     */
+    #[DataProvider('outcomes')]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function testTransactionOutcomesAndCompensation(): void
+    public function testTransactionOutcome(string $failure, array $desired, string $expected, array $remaining, ?string $last): void
     {
         if (!class_exists(\mysqli::class) || class_exists('XoopsMySQLDatabase')) {
             self::markTestSkipped('Requires mysqli without an existing core bootstrap.');
         }
-        $db = new class {
-            public bool $allowWebChanges = true;
-            public array $groups = [2, 3];
-            public array $writes = [];
-            public string $fail = '';
-            public \mysqli $conn;
-            public function prefix(string $table): string { return 'test_' . $table; }
-            public function quote(string $value): string { return "'" . $value . "'"; }
-            public function errno(): int { return 0; }
-            public function isResultSet($result): bool { return is_object($result); }
-            public function fetchArray($result): ?array { return array_shift($result->rows); }
-            public function freeRecordSet($result): void { unset($result->rows); }
-            public function query(string $sql): object|false
-            {
-                if (str_contains($sql, '_LOCK(')) {
-                    return (object) ['rows' => [[1]]];
-                }
-                if ($this->fail === 'read') {
-                    return false;
-                }
-                $rows = array_map(static fn (int $id): array => ['gperm_itemid' => 4, 'gperm_groupid' => $id], $this->groups);
-                return (object) ['rows' => $rows];
-            }
-            public function exec(string $sql): bool
-            {
-                $this->writes[] = $sql;
-                $verb = explode(' ', $sql)[0];
-                if ($this->fail === 'throw-' . $verb) {
-                    throw new \mysqli_sql_exception('driver failure');
-                }
-                if ($this->fail === $verb) {
-                    return false;
-                }
-                if ($verb === 'DELETE') {
-                    $where = "DELETE FROM `test_group_permission` WHERE gperm_name = 'view' AND gperm_itemid = 4 AND gperm_modid = 1 AND gperm_groupid IN ";
-                    if (!str_starts_with($sql, $where) || !preg_match('/^\(([0-9,]+)\)$/', substr($sql, strlen($where)), $matches)) {
-                        return false;
-                    }
-                    $this->groups = array_values(array_diff($this->groups, explode(',', $matches[1])));
-                }
-                return true;
-            }
-        };
-        class_alias($db::class, 'XoopsMySQLDatabase');
-        $db->conn = new \mysqli();
+        class_alias(PermissionConnection::class, 'XoopsMySQLDatabase');
+        $db = new PermissionConnection($failure);
         $handler = new class ($db) {
-            public function __construct(public object $db) {}
-            public function getGroupIds(): array { throw new \LogicException('Expected a checked read.'); }
-            public function deleteByModule(): bool { throw new \LogicException('Unexpected blanket delete.'); }
+            public function __construct(public PermissionConnection $db) {}
+            public function getGroupIds(): never { throw new \LogicException('Expected a checked read.'); }
+            public function deleteByModule(): never { throw new \LogicException('Unexpected blanket delete.'); }
             public function addRight(string $name, int $item, int $group, int $module): bool
             {
                 if ([$name, $item, $module] !== ['view', 4, 1] || $group === 6) {
@@ -86,31 +72,22 @@ final class PermissionTransactionTest extends TestCase
                 return true;
             }
         };
-        $gateway = new CoreGroupPermissionGateway($handler);
-        $sync = new Sync($gateway);
-        $replace = static fn (array $groups): string => $sync->synchronizeWithOutcome(1, 'view', 4, $groups);
-        $db->allowWebChanges = false;
-        self::assertSame(Sync::READ_FAILED, $replace([4]));
-        self::assertSame([], $db->writes);
-        $db->allowWebChanges = true;
-        self::assertSame(Sync::UNCHANGED, $replace([3, 2]));
-        self::assertSame(Sync::REPLACED, $replace([3, 4]));
-        self::assertSame([3, 4], $db->groups);
-        self::assertSame('COMMIT', end($db->writes));
-        self::assertSame(Sync::RESTORED, $replace([5, 6]));
-        self::assertSame([3, 4], $db->groups);
-        self::assertSame('ROLLBACK', end($db->writes));
-        foreach (['START', 'throw-SET', 'read'] as $failure) {
-            $db->fail = $failure;
-            self::assertSame(Sync::READ_FAILED, $replace([5]));
-            self::assertSame([3, 4], $db->groups);
+        $sync = new Sync(new CoreGroupPermissionGateway($handler));
+        self::assertSame($expected, $sync->synchronizeWithOutcome(1, 'view', 4, $desired));
+        self::assertSame($remaining, $db->groups);
+        self::assertSame($last, $db->statements[array_key_last($db->statements)] ?? null);
+
+        if ($expected === Sync::REPLACED) {
+            $read = "SELECT gperm_itemid, gperm_groupid FROM test_group_permission WHERE gperm_name = 'view' AND gperm_modid = 1 AND gperm_itemid = 4";
+            self::assertSame([
+                self::ISOLATION,
+                'START TRANSACTION',
+                $read . ' FOR UPDATE',
+                $read,
+                "DELETE FROM `test_group_permission` WHERE gperm_name = 'view' AND gperm_itemid = 4 AND gperm_modid = 1 AND gperm_groupid IN (2)",
+                $read,
+                'COMMIT',
+            ], $db->statements);
         }
-        $db->fail = 'DELETE';
-        self::assertSame(Sync::NOT_REMOVED, $replace([4]));
-        $db->fail = 'throw-ROLLBACK';
-        self::assertSame(Sync::RESTORE_FAILED, $replace([6]));
-        $db->fail = 'throw-COMMIT';
-        self::assertSame(Sync::RESTORE_FAILED, $replace([]));
-        self::assertSame('ROLLBACK', end($db->writes));
     }
 }

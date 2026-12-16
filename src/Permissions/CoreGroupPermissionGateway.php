@@ -242,7 +242,10 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
      * for a handler that needs the portable gateway protocol.
      *
      * @internal
-     * @param list<int> $desired
+     * @param string    $name     trimmed permission name
+     * @param int       $itemId   item whose lock the caller holds
+     * @param int       $moduleId module that owns the item
+     * @param list<int> $desired  group IDs to grant, empty to revoke all
      * @return string|null synchronizer outcome, or null for a portable handler
      *                     Driver failures are reported as outcomes.
      */
@@ -253,21 +256,26 @@ final readonly class CoreGroupPermissionGateway implements GroupPermissionGatewa
             return null;
         }
 
-        // Forced writes must honor the request policy for every core connection.
-        if (!$db->allowWebChanges) {
-            return GroupPermissionSynchronizer::READ_FAILED;
-        }
-
+        // Forced writes must honor the request policy. SET TRANSACTION refuses
+        // an active transaction before START could commit the caller's work.
         $desired = self::normaliseIds($desired);
-        // SET TRANSACTION refuses an active transaction before START could commit caller work.
         try {
-            if (!self::executeWrite($db, 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') || !self::executeWrite($db, 'START TRANSACTION')) {
-                return GroupPermissionSynchronizer::READ_FAILED;
-            }
+            $started = $db->allowWebChanges
+                && self::executeWrite($db, 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+                && self::executeWrite($db, 'START TRANSACTION');
         } catch (\Throwable) {
+            $started = false;
+        }
+        if (!$started) {
             return GroupPermissionSynchronizer::READ_FAILED;
         }
 
+        return $this->replaceInTransaction($db, $name, $itemId, $moduleId, $desired);
+    }
+
+    /** @param list<int> $desired */
+    private function replaceInTransaction(\XoopsMySQLDatabase $db, string $name, int $itemId, int $moduleId, array $desired): string
+    {
         $failure = GroupPermissionSynchronizer::READ_FAILED;
         try {
             $original = $this->readRights($name, $moduleId, $itemId, true)[$itemId] ?? [];

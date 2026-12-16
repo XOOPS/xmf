@@ -324,22 +324,20 @@ class FileStorage implements StorageInterface
         // The key as it is on disk now, not as a cached copy saw it before another
         // request replaced it.
         $this->dropCachedCopy($file);
-        if ($intact($this->quietly(fn () => $this->fetch($name))) || self::$repairs[$id] !== $version) {
-            return false;
-        }
+        $keep = $intact($this->quietly(fn () => $this->fetch($name))) || self::$repairs[$id] !== $version;
         // The copy may have stayed: the file itself decides. Only a key in the form
         // save() writes is read this way, so this can keep a key, never replace one,
         // and only while fetch() reads the file as this class does: the file of a
         // storage that decodes or checks keys in its own fetch() is not its key.
-        if ($this->ownMethod('fetch') && ($intact($this->writtenKey($file)) || self::$repairs[$id] !== $version)) {
+        if (!$keep && $this->ownMethod('fetch')) {
+            $keep = $intact($this->writtenKey($file)) || self::$repairs[$id] !== $version;
+        }
+        if ($keep) {
             return false;
         }
-        if (!$this->isFile($file)) {
-            // Deleted since it was looked at, or a link to no file.
-            return $this->storeIfAbsent($name, $data);
-        }
 
-        return $this->save($name, $data);
+        // The key may have disappeared during validation or be a dangling link.
+        return $this->isFile($file) ? $this->save($name, $data) : $this->storeIfAbsent($name, $data);
     }
 
     /**
@@ -762,12 +760,10 @@ class FileStorage implements StorageInterface
             if (!$locked) {
                 return false;
             }
-            if ($this->link($temp, $file)) {
-                return true;
-            }
-            $renamed = !$this->isTaken($file) && $this->rename($temp, $file);
+            $linked = $this->link($temp, $file);
+            $renamed = !$linked && !$this->isTaken($file) && $this->rename($temp, $file);
 
-            return $renamed;
+            return $linked || $renamed;
         });
     }
 
@@ -834,6 +830,26 @@ class FileStorage implements StorageInterface
         return false !== $this->quietly(static fn () => lstat($file));
     }
 
+    /** Create an owner-only staging file without changing a shared process umask. */
+    private static function createPrivateStage(string $temp): bool
+    {
+        $dir = dirname($temp);
+        if (!function_exists('tempnam') || !function_exists('rename') || !is_writable($dir)) {
+            return false;
+        }
+        $empty = tempnam($dir, 'xmf');
+        if (false === $empty) {
+            return false;
+        }
+        // Reject tempnam's system-temp fallback before writing any data.
+        $created = dirname($empty) === $dir && rename($empty, $temp);
+        if (!$created && function_exists('unlink')) {
+            unlink($empty);
+        }
+
+        return $created;
+    }
+
     /**
      * Write the contents of a key file under a temporary name beside it
      *
@@ -881,23 +897,8 @@ class FileStorage implements StorageInterface
                 $umask = ('\\' !== DIRECTORY_SEPARATOR && !PHP_ZTS && function_exists('umask')) ? umask(0077) : null;
                 try {
                     if (null === $umask && '\\' !== DIRECTORY_SEPARATOR) {
-                        // tempnam() creates mode 0600. Never write to a system-temp fallback.
-                        $dir = dirname($temp);
-                        if (!function_exists('tempnam') || !function_exists('rename') || !is_writable($dir)) {
-                            return false;
-                        }
-                        $empty = tempnam($dir, 'xmf');
-                        if (false === $empty) {
-                            return false;
-                        }
-                        if (dirname($empty) !== $dir || !rename($empty, $temp)) {
-                            if (function_exists('unlink')) {
-                                unlink($empty);
-                            }
-                            return false;
-                        }
-                        $created = true;
-                        $handle = fopen($temp, 'r+b');
+                        $created = self::createPrivateStage($temp);
+                        $handle = $created ? fopen($temp, 'r+b') : false;
                     } else {
                         $handle = fopen($temp, 'x');
                     }
