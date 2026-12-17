@@ -63,6 +63,13 @@ class YamlTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($inputArray, $outputArray);
     }
 
+    /**
+     * Wrapped YAML keeps multibyte characters with LF, CRLF and CR line endings.
+     *
+     * @return void
+     *
+     * @throws \RuntimeException when the YAML library fails
+     */
     public function testWrappedUtf8SurvivesAllThreeLineEndings(): void
     {
         // Each character contains 0x85 as a UTF-8 continuation byte.
@@ -74,6 +81,13 @@ class YamlTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    /**
+     * Wrapped YAML read from disk keeps multibyte characters.
+     *
+     * @return void
+     *
+     * @throws \RuntimeException when the YAML library fails
+     */
     public function testReadWrappedPreservesUtf8FromDisk(): void
     {
         $input = ['text' => "\u{0645} \u{0445} \u{00C5} \u{5145}"];
