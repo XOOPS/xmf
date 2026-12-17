@@ -1,6 +1,6 @@
 # XMF ChangeLog
 
-## [Unreleased]
+## [1.4.2] - 2026-12-17
 
 ### Bug Fixes
 * Preserve UTF-8 text when reading wrapped YAML with LF, CRLF or CR line endings. A byte inside a multibyte character could previously be interpreted as a newline.
