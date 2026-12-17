@@ -2,19 +2,26 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
+### Changed
+
+* Creating a missing key with `saveIfAbsent()` now requires a working file lock. A successful repair takes precedence over a competing repair. Check the return value and read the stored key again after a failed write.
+* Permission changes on core MySQLi connections keep existing grants that still apply and remove only obsolete grants. InnoDB applies the changes together. MyISAM readers may see intermediate changes.
+* On core MySQLi connections, permission replacement respects read-only requests and refuses to interrupt an existing transaction. The synchronizer reports `readFailed` in either case and leaves grants unchanged. Completing a change leaves the database connection open without starting another transaction.
+* The permission helper returns false for a blank permission name or a negative item ID. The synchronizer still rejects invalid targets with an exception.
+
 ### Fixed
 
-* Language loading rejects control characters and checks that the resolved path still matches at include time. Keep language directories and their parents writable only by trusted administrators.
-* Plain-text highlighting retains short terms when an oversized pattern fails to compile. Terms over 65,535 bytes are ignored.
-* The permission helper returns false for blank names and negative item IDs. The strict synchronizer still throws for invalid targets.
-* Core MySQLi connections lock permission rows and remove only obsolete groups. InnoDB commits the change as one transaction. Completing a permission update leaves the connection open without chaining another transaction, regardless of the session's `completion_type`. Updates inside active caller transactions are refused to avoid implicitly committing them. MyISAM can still expose intermediate grants. Concurrent edits outside the lock protocol can require reconciliation. Check the item after `RESTORE_FAILED`. An unconfirmed lock release is logged. Recycle the affected database session.
-* Key creation requires the per-key lock, even when hard links work. A successful nested repair takes precedence. Dangling links use disk metadata when available. POSIX builds without a private umask use an owner-only temporary file.
+* Language files load only from the expected path. The loader rejects control characters and paths that resolve to a different location.
+* Plain-text highlighting keeps shorter search terms when a term is too long for the pattern.
+* This release includes the wrapped YAML fix from 1.4.2.
 
 ### Upgrade notes
 
-* Drain older workers before restarting writers that share key storage. Ensure file locking works and restrict the directory to the application account. Keep the parent directories under trusted control. POSIX thread-safe builds and installations without `umask()` require a key directory owned by the PHP account with no group or other write access (use mode 0700). Writes fail if `lstat()`, `posix_geteuid()` from `ext-posix`, `tempnam()` or `rename()` is unavailable. Windows uses the directory ACL.
-* Since 1.4.0, string subnet masks accept one to three decimal digits after trimming. Use `24` or `024` instead of `0024`.
-* The existing `Metagen::ELLIPSIS` subclass override remains supported.
+* Stop older workers before restarting writers that share key storage. Allow only trusted accounts to modify key and language directories and their parents. On Windows, check the directory permissions.
+* On POSIX thread-safe builds or systems without `umask()`, use a private key directory owned by the PHP account (mode 0700). These installations need `lstat()`, `posix_geteuid()` from `ext-posix`, `tempnam()` and `rename()`.
+* Run permission replacement outside caller transactions. Check grants after `restoreFailed` or concurrent changes by other writers. Recycle the database connection if XMF reports that it could not confirm a lock release.
 
 ## [1.4.2] - 2026-12-17
 
