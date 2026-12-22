@@ -90,6 +90,7 @@ final class Translation
      * Total function: returns $key unchanged when uninitialised or on any failure.
      *
      * @param array<string,mixed> $params
+     * @param string|null         $locale another locale tag for this call only
      */
     public static function translate(
         string $dirname,
@@ -97,6 +98,7 @@ final class Translation
         array $params = [],
         string $domain = 'main',
         ?int $count = null,
+        ?string $locale = null,
     ): string {
         $instance = self::$instance;
         if (null === $instance) {
@@ -104,6 +106,10 @@ final class Translation
         }
 
         try {
+            if (null !== $locale) {
+                $instance = $instance->withLocale($locale);
+            }
+
             return $instance->transFor($dirname, $key, $params, $domain, $count);
         } catch (\Throwable) {
             return $key;
@@ -164,7 +170,7 @@ final class Translation
         if (PluralForms::isPlural($value) && null !== $count) {
             $selected = PluralForms::select($value, $this->context->tag, $count);
         } elseif (is_array($value)) {
-            $selected = $value['other'] ?? (reset($value) ?: '');
+            $selected = $value['other'] ?? array_values($value)[0] ?? '';
         } else {
             $selected = $value;
         }

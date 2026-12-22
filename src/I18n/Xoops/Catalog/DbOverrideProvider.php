@@ -39,7 +39,7 @@ use Xmf\I18n\Security\PathGuard;
  * "Overrides empty" fast path: {@see isEmpty()} is true when the table is
  * missing, the query failed, or the map is empty — a 2.7.3 site that never
  * ran the P3 upgrade task and a P3 site with zero saved overrides both skip
- * tier 1 entirely. The resolved map (including the empty case) is cached to
+ * tier 1 entirely. The result of a successful query (including the empty case) is cached to
  * `XOOPS_VAR_PATH/caches/i18n/overrides.{locale}.php` using the same atomic
  * tmp+rename+opcache_invalidate() write as
  * {@see \Xmf\I18n\Xoops\FileCatalogCache::set()} — an empty cached array is
@@ -68,12 +68,14 @@ final class DbOverrideProvider implements OverrideProviderInterface
     ) {
     }
 
-    /** {@code XOOPS_VAR_PATH}/caches/i18n, or a temp-dir fallback when undefined (tests). */
-    public static function baseDirectory(): string
+    /** {@code XOOPS_VAR_PATH}/caches/i18n, or null when no private folder is known. */
+    public static function baseDirectory(): ?string
     {
-        $root = defined('XOOPS_VAR_PATH') ? rtrim((string) XOOPS_VAR_PATH, '/\\') : sys_get_temp_dir();
+        // Never the shared temp folder: the cache files are PHP, and on a shared
+        // server another user could place one there.
+        $root = defined('XOOPS_VAR_PATH') ? rtrim((string) constant('XOOPS_VAR_PATH'), '/\\') : '';
 
-        return $root . '/caches/i18n';
+        return '' === $root ? null : $root . '/caches/i18n';
     }
 
     public function lookup(string $dirname, string $domain, string $key, string $locale): string|array|null
@@ -112,16 +114,22 @@ final class DbOverrideProvider implements OverrideProviderInterface
             return;
         }
 
-        $map       = $this->loadFromDb();
+        $map = $this->loadFromDb();
+        if (null === $map) {
+            // Caching a failure would hide the saved overrides until the next save.
+            $this->map = [];
+
+            return;
+        }
         $this->map = $map;
         $this->writeCache($map);
     }
 
-    /** @return array<string,string> */
-    private function loadFromDb(): array
+    /** @return array<string,string>|null null = no database, or a failed query */
+    private function loadFromDb(): ?array
     {
         if (!$this->hasDb() || '' === $this->locale) {
-            return [];
+            return null;
         }
 
         $table = $this->db->prefix(self::TABLE);
@@ -130,7 +138,7 @@ final class DbOverrideProvider implements OverrideProviderInterface
 
         $result = $this->db->query($sql);
         if (!$this->db->isResultSet($result)) {
-            return [];
+            return null;
         }
 
         $map = [];
@@ -149,7 +157,7 @@ final class DbOverrideProvider implements OverrideProviderInterface
 
     // ── Cache: plain-array snapshot, atomic write, purge-on-write ───────────
 
-    private function cacheBaseDir(): string
+    private function cacheBaseDir(): ?string
     {
         if (null !== $this->cacheDir) {
             return rtrim($this->cacheDir, '/\\');
@@ -166,7 +174,9 @@ final class DbOverrideProvider implements OverrideProviderInterface
             return null;
         }
 
-        return $this->cacheBaseDir() . '/overrides.' . $safeLocale . '.php';
+        $dir = $this->cacheBaseDir();
+
+        return null === $dir ? null : $dir . '/overrides.' . $safeLocale . '.php';
     }
 
     /** @return array<string,string>|null null = no usable cache (miss, corrupt, or absent) */

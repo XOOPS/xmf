@@ -35,7 +35,7 @@ final class DomainMap
     public static function normalize(string $domain): string
     {
         $domain = strtolower(trim($domain));
-        if (1 !== preg_match('/^[a-z][a-z0-9_]{0,31}$/', $domain)) {
+        if (1 !== preg_match('/^[a-z][a-z0-9_]{0,31}\z/', $domain)) {
             return 'main';
         }
 

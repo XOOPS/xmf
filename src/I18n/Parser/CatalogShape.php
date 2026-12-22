@@ -33,7 +33,7 @@ final class CatalogShape
     /**
      * @return array<string,string|array<string,string>> non-array input becomes [];
      *         non-string keys, non-string/array values, and non-string plural
-     *         forms are dropped.
+     *         forms are dropped, and so is a plural map without any valid form.
      */
     public static function normalize(mixed $data): array
     {
@@ -55,7 +55,9 @@ final class CatalogShape
                         $map[$cat] = $form;
                     }
                 }
-                $out[$key] = $map;
+                if ([] !== $map) { // no usable form: let the lookup go on
+                    $out[$key] = $map;
+                }
             }
         }
 

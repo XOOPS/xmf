@@ -68,7 +68,7 @@ final class QueryParamResolver implements LocaleResolverInterface
             if (!is_string($raw) || '' === $raw || strlen($raw) > 35) {
                 return null;
             }
-            if (1 !== preg_match('/^[A-Za-z0-9_-]{2,35}$/', $raw)) {
+            if (1 !== preg_match('/^[A-Za-z0-9_-]{2,35}\z/', $raw)) {
                 return null;
             }
 
@@ -80,8 +80,10 @@ final class QueryParamResolver implements LocaleResolverInterface
 
             $accepted = new LocaleCandidate($candidate->tag, $candidate->legacyFolder, $this->name(), true);
 
-            $this->persistCookie($accepted->legacyFolder);
-            $this->maybeRedirect($request);
+            // Without the cookie, a redirect that drops the parameter would lose the choice.
+            if ($this->persistCookie($accepted->legacyFolder)) {
+                $this->maybeRedirect($request);
+            }
 
             return $accepted;
         } catch (\Throwable) {
@@ -89,14 +91,14 @@ final class QueryParamResolver implements LocaleResolverInterface
         }
     }
 
-    private function persistCookie(string $legacyFolder): void
+    private function persistCookie(string $legacyFolder): bool
     {
         if (!$this->persist || !function_exists('xoops_setcookie')) {
-            return;
+            return false;
         }
 
         try {
-            \xoops_setcookie(
+            return false !== \xoops_setcookie(
                 'xoops_lang',
                 $legacyFolder,
                 time() + 31536000,
@@ -107,7 +109,7 @@ final class QueryParamResolver implements LocaleResolverInterface
                 'Lax'
             );
         } catch (\Throwable) {
-            // Cookie persistence must never break negotiation.
+            return false; // Cookie persistence must never break negotiation.
         }
     }
 

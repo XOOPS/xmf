@@ -46,11 +46,7 @@ final class LegacyDefineParser
      */
     public function parseFile(string $path): array
     {
-        if (!is_file($path) || !is_readable($path)) {
-            throw new ParseException("Cannot read file: {$path}");
-        }
-
-        return $this->parseString((string) file_get_contents($path));
+        return $this->parseString(PhpLiteral::readFile($path));
     }
 
     /**
@@ -145,7 +141,7 @@ final class LegacyDefineParser
 
             return null;
         }
-        $name = $this->unquote($tokens[$k][1]);
+        $name = PhpLiteral::decode($tokens[$k][1]);
 
         // comma
         $c = $this->nextSignificant($tokens, $k + 1, $count);
@@ -160,7 +156,7 @@ final class LegacyDefineParser
         while (null !== $pos) {
             $t = $tokens[$pos];
             if (is_array($t) && T_CONSTANT_ENCAPSED_STRING === $t[0]) {
-                $value .= $this->unquote($t[1]);
+                $value .= PhpLiteral::decode($t[1]);
             } else {
                 $isString = false;
                 break;
@@ -202,18 +198,6 @@ final class LegacyDefineParser
         }
 
         return null;
-    }
-
-    /** Decode a PHP single/double-quoted string literal to its runtime value. */
-    private function unquote(string $literal): string
-    {
-        $quote = $literal[0] ?? "'";
-        $inner = substr($literal, 1, -1);
-        if ("'" === $quote) {
-            return str_replace(["\\\\", "\\'"], ["\\", "'"], $inner);
-        }
-        // double-quoted: decode common escapes without executing interpolation
-        return stripcslashes($inner);
     }
 
     private function extractNote(string $comment): ?string

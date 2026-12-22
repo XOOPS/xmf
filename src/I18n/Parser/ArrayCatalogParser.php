@@ -41,11 +41,7 @@ final class ArrayCatalogParser
      */
     public function parseFile(string $path): array
     {
-        if (!is_file($path) || !is_readable($path)) {
-            throw new ParseException("Cannot read file: {$path}");
-        }
-
-        return $this->parseCode((string) file_get_contents($path), $path);
+        return $this->parseCode(PhpLiteral::readFile($path), basename($path));
     }
 
     /**
@@ -58,25 +54,28 @@ final class ArrayCatalogParser
     public function parseCode(string $code, string $path = '(string)'): array
     {
         $stream = $this->tokenize($code);
-        $count  = count($stream);
 
-        // Advance to the (first) top-level `return`.
-        $i     = 0;
-        $found = false;
-        for (; $i < $count; $i++) {
-            if (T_RETURN === $stream[$i][0]) {
-                $i++;
-                $found = true;
-                break;
+        // The loader runs the whole file, so nothing but an optional declare()
+        // may stand before the `return`, and nothing after its semicolon.
+        $i = 0;
+        if (T_DECLARE === ($stream[0][0] ?? null)) {
+            $declare = implode('', array_column(array_slice($stream, 0, 7), 1));
+            if (1 !== preg_match('/^declare\(strict_types=[01]\);\z/i', $declare)) {
+                throw new ParseException("Unexpected declare() in catalog: {$path}");
             }
+            $i = 7;
         }
-        if (!$found) {
+        if (T_RETURN !== ($stream[$i][0] ?? null)) {
             throw new ParseException("Not an array-return catalog: {$path}");
         }
+        $i++;
 
         $value = $this->parseValue($stream, $i, $path);
         if (!is_array($value)) {
             throw new ParseException("Catalog did not return an array: {$path}");
+        }
+        if (';' !== ($stream[$i][1] ?? '') || isset($stream[$i + 1])) {
+            throw new ParseException("Code after the array in catalog: {$path}");
         }
 
         return CatalogShape::normalize($value);
@@ -101,13 +100,13 @@ final class ArrayCatalogParser
 
     /**
      * Tokenise to a flat list of [tokenId|null, text] pairs, dropping whitespace,
-     * comments, and the PHP open/close tags.
+     * comments, and the PHP open tag.
      *
      * @return list<array{0:int|null,1:string}>
      */
     private function tokenize(string $code): array
     {
-        $skip   = [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG, T_CLOSE_TAG, T_OPEN_TAG_WITH_ECHO];
+        $skip   = [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG];
         $stream = [];
         foreach (token_get_all($code) as $token) {
             if (is_array($token)) {
@@ -178,7 +177,7 @@ final class ArrayCatalogParser
             if (T_CONSTANT_ENCAPSED_STRING !== $keyToken[0]) {
                 throw new ParseException("Non-string catalog key ({$keyToken[1]}): {$path}");
             }
-            $key = $this->unquote($keyToken[1]);
+            $key = PhpLiteral::decode($keyToken[1]);
             $i++;
 
             if (T_DOUBLE_ARROW !== ($stream[$i][0] ?? null)) {
@@ -188,9 +187,14 @@ final class ArrayCatalogParser
 
             $result[$key] = $this->parseValue($stream, $i, $path);
 
-            if ($i < $count && ',' === ($stream[$i][1] ?? '')) {
-                $i++; // optional trailing/separating comma
+            if (',' === ($stream[$i][1] ?? '')) {
+                $i++;
+            } elseif ($close !== ($stream[$i][1] ?? '')) {
+                throw new ParseException("Expected , or {$close} after key '{$key}': {$path}");
             }
+        }
+        if ($i >= $count) {
+            throw new ParseException("Unexpected end of catalog: {$path}");
         }
         $i++; // consume the closing bracket
 
@@ -204,7 +208,7 @@ final class ArrayCatalogParser
      */
     private function parseStringConcat(array $stream, int &$i, string $path): string
     {
-        $value = $this->unquote($stream[$i][1]);
+        $value = PhpLiteral::decode($stream[$i][1]);
         $i++;
         $count = count($stream);
         while ($i + 1 < $count && '.' === ($stream[$i][1] ?? '')) {
@@ -212,28 +216,10 @@ final class ArrayCatalogParser
             if (T_CONSTANT_ENCAPSED_STRING !== $next[0]) {
                 throw new ParseException("Concatenation with a non-literal in catalog: {$path}");
             }
-            $value .= $this->unquote($next[1]);
+            $value .= PhpLiteral::decode($next[1]);
             $i += 2;
         }
 
         return $value;
-    }
-
-    /** Decode a single/double-quoted PHP string literal without executing it. */
-    private function unquote(string $literal): string
-    {
-        if ('' === $literal) {
-            return '';
-        }
-        $quote = $literal[0];
-        $inner = substr($literal, 1, -1);
-        if ("'" === $quote) {
-            return strtr($inner, ['\\\\' => '\\', "\\'" => "'"]);
-        }
-        if ('"' === $quote) {
-            return stripcslashes($inner); // \n \t \" \\ … — never interprets $vars/code
-        }
-
-        return $literal;
     }
 }

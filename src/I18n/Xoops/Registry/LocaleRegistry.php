@@ -109,7 +109,7 @@ final class LocaleRegistry
     public function defaultRow(): ?LocaleRow
     {
         foreach ($this->allRows() as $row) {
-            if ($row->isDefault) {
+            if ($row->isDefault && $row->isEnabled) {
                 return $row;
             }
         }
@@ -245,6 +245,8 @@ final class LocaleRegistry
                  . ' WHERE tag = ' . $this->db->quote((string) $tag);
 
             if (false === $this->db->exec($sql)) {
+                $this->purgeCache(); // earlier rows may have changed already
+
                 return false;
             }
         }
@@ -261,7 +263,7 @@ final class LocaleRegistry
 
         try {
             $file = $this->cacheFile();
-            if (is_file($file)) {
+            if (null !== $file && is_file($file)) {
                 if (function_exists('opcache_invalidate')) {
                     @opcache_invalidate($file, true);
                 }
@@ -289,18 +291,22 @@ final class LocaleRegistry
             return $this->rows = $cached;
         }
 
-        $rows       = $this->loadFromDb();
+        $rows = $this->loadFromDb();
+        if (null === $rows) {
+            // Not an answer of the table, so later requests must ask again.
+            return $this->rows = [];
+        }
         $this->rows = $rows;
         $this->writeCache($rows);
 
         return $rows;
     }
 
-    /** @return list<LocaleRow> */
-    private function loadFromDb(): array
+    /** @return list<LocaleRow>|null null = no database, no table, or a failed query */
+    private function loadFromDb(): ?array
     {
         if (!$this->hasDb()) {
-            return [];
+            return null;
         }
 
         $table = $this->db->prefix(self::TABLE);
@@ -308,7 +314,7 @@ final class LocaleRegistry
         // Existence probe first: a 2.7.3 site that never ran the 2.8.0 upgrade task
         // must never surface a SQL error from a table that simply is not there yet.
         if (true !== $this->tableExists($table)) {
-            return [];
+            return null;
         }
 
         $sql = 'SELECT locale_id, tag, legacy_folder, native_name, english_name, direction,'
@@ -319,7 +325,7 @@ final class LocaleRegistry
 
         $result = $this->db->query($sql);
         if (!$this->db->isResultSet($result)) {
-            return [];
+            return null;
         }
 
         $rows = [];
@@ -347,20 +353,25 @@ final class LocaleRegistry
 
     // ── Cache: plain-array snapshot, atomic write, purge-on-write ───────────
 
-    private function cacheBaseDir(): string
+    /** null = no private folder is known, so nothing is cached on disk */
+    private function cacheBaseDir(): ?string
     {
         if (null !== $this->cacheDir) {
             return rtrim($this->cacheDir, '/\\');
         }
 
-        $root = defined('XOOPS_VAR_PATH') ? rtrim((string) XOOPS_VAR_PATH, '/\\') : sys_get_temp_dir();
+        // Never the shared temp folder: the cache files are PHP, and on a shared
+        // server another user could place one there.
+        $root = defined('XOOPS_VAR_PATH') ? rtrim((string) constant('XOOPS_VAR_PATH'), '/\\') : '';
 
-        return $root . '/caches/i18n';
+        return '' === $root ? null : $root . '/caches/i18n';
     }
 
-    private function cacheFile(): string
+    private function cacheFile(): ?string
     {
-        return $this->cacheBaseDir() . '/registry.php';
+        $dir = $this->cacheBaseDir();
+
+        return null === $dir ? null : $dir . '/registry.php';
     }
 
     /** @return list<LocaleRow>|null null = no usable cache (miss, corrupt, or absent) */
@@ -368,7 +379,7 @@ final class LocaleRegistry
     {
         try {
             $file = $this->cacheFile();
-            if (!is_file($file)) {
+            if (null === $file || !is_file($file)) {
                 return null;
             }
 
@@ -396,7 +407,10 @@ final class LocaleRegistry
     {
         try {
             $file = $this->cacheFile();
-            $dir  = dirname($file);
+            if (null === $file) {
+                return;
+            }
+            $dir = dirname($file);
             if (!is_dir($dir)) {
                 @mkdir($dir, 0775, true);
             }

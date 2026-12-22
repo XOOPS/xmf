@@ -123,6 +123,13 @@ final class EnabledLocales
             // (e.g. 'en_GB' -> 'english'). A custom pack whose tag LegacyCodes does not know is
             // still reachable by folder name through fromFolder().
             $legacyFolder = LegacyCodes::toLegacy($normalized);
+            // Several folders can stand for one tag: prefer the one that is enabled.
+            foreach ($this->folders() as $folder) {
+                if (LegacyCodes::toTag($folder) === $normalized) {
+                    $legacyFolder = $folder;
+                    break;
+                }
+            }
             if (null === $legacyFolder || !PathGuard::isSafeComponent($legacyFolder)) {
                 return null;
             }

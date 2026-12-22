@@ -37,6 +37,8 @@ final class JsonManifestWriter
      * @param array<string,string|array<string,string>> $entries
      * @param array<string,string>                       $notes
      * @param array<string,string>                       $meta    extra meta (module, domain, locale, generatedAt)
+     *
+     * @throws \JsonException when a text is not valid UTF-8
      */
     public function render(array $entries, array $notes = [], array $meta = []): string
     {
@@ -46,7 +48,7 @@ final class JsonManifestWriter
         foreach ($entries as $key => $value) {
             $record = [];
             if (is_array($value)) {
-                $record['text']   = $value['other'] ?? reset($value);
+                $record['text']   = $value['other'] ?? array_values($value)[0] ?? '';
                 $record['plural'] = $value;
             } else {
                 $record['text'] = $value;
@@ -62,9 +64,9 @@ final class JsonManifestWriter
             'strings' => $strings,
         ];
 
-        return (string) json_encode(
+        return json_encode(
             $payload,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
         );
     }
 }

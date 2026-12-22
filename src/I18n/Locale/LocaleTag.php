@@ -57,7 +57,7 @@ final readonly class LocaleTag
         $parts = explode('_', $tag);
 
         $lang = strtolower($parts[0]);
-        if (1 !== preg_match('/^[a-z]{2,3}$/', $lang)) {
+        if (1 !== preg_match('/^[a-z]{2,3}\z/', $lang)) {
             return null;
         }
         $out = [$lang];
@@ -66,13 +66,13 @@ final readonly class LocaleTag
             if ('' === $sub) {
                 return null;
             }
-            if (1 === preg_match('/^[a-z]{4}$/i', $sub)) {          // script: Title-case
+            if (1 === preg_match('/^[a-z]{4}\z/i', $sub)) {          // script: Title-case
                 $out[] = ucfirst(strtolower($sub));
-            } elseif (1 === preg_match('/^[a-z]{2}$/i', $sub)) {    // region: UPPER
+            } elseif (1 === preg_match('/^[a-z]{2}\z/i', $sub)) {    // region: UPPER
                 $out[] = strtoupper($sub);
-            } elseif (1 === preg_match('/^[0-9]{3}$/', $sub)) {     // numeric region
+            } elseif (1 === preg_match('/^[0-9]{3}\z/', $sub)) {     // numeric region
                 $out[] = $sub;
-            } elseif (1 === preg_match('/^[a-z0-9]{2,8}$/i', $sub)) { // variant
+            } elseif (1 === preg_match('/^[a-z0-9]{2,8}\z/i', $sub)) { // variant
                 $out[] = strtolower($sub);
             } else {
                 return null;

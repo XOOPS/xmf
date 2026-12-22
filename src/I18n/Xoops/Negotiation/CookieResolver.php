@@ -51,7 +51,7 @@ final class CookieResolver implements LocaleResolverInterface
             if (!is_string($raw) || '' === $raw || strlen($raw) > 35) {
                 return null;
             }
-            if (1 !== preg_match('/^[A-Za-z0-9_-]{2,35}$/', $raw)) {
+            if (1 !== preg_match('/^[A-Za-z0-9_-]{2,35}\z/', $raw)) {
                 return null;
             }
 

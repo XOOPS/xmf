@@ -72,7 +72,8 @@ final class PluralRules
         // above) already handles fractions correctly; this fallback only
         // ever runs without it.
         if (is_float($count) && $count !== floor($count)) {
-            return 'other';
+            // Czech and Slovak use "many" for fractions only.
+            return in_array($lang, ['cs', 'sk'], true) ? 'many' : 'other';
         }
 
         $i = (int) abs($count);
@@ -175,7 +176,7 @@ final class PluralRules
             return 'few';
         }
 
-        return 'many';
+        return 'other';
     }
 
     private static function lithuanian(int $i): string

@@ -207,7 +207,7 @@ final class OverrideRepository
     {
         try {
             $dir = $this->cacheBaseDir();
-            if (!is_dir($dir)) {
+            if (null === $dir || !is_dir($dir)) {
                 return;
             }
 
@@ -225,7 +225,7 @@ final class OverrideRepository
         }
     }
 
-    private function cacheBaseDir(): string
+    private function cacheBaseDir(): ?string
     {
         if (null !== $this->cacheDir) {
             return rtrim($this->cacheDir, '/\\');

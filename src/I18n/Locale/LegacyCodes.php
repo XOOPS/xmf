@@ -31,7 +31,11 @@ namespace Xmf\I18n\Locale;
  */
 final class LegacyCodes
 {
-    /** legacy folder name => canonical POSIX-underscore locale tag */
+    /**
+     * legacy folder name => canonical POSIX-underscore locale tag
+     *
+     * When several folders share a tag, the one that XOOPS ships comes first.
+     */
     private const MAP = [
         'arabic'        => 'ar',
         'bosnian'       => 'bs',
@@ -63,8 +67,8 @@ final class LegacyCodes
         'norwegian'     => 'nb',
         'persian'       => 'fa',
         'polish'        => 'pl',
-        'portuguesebr'  => 'pt_BR',
         'brazilian'     => 'pt_BR',
+        'portuguesebr'  => 'pt_BR',
         'portuguese'    => 'pt',
         'romanian'      => 'ro',
         'russian'       => 'ru',
@@ -94,16 +98,18 @@ final class LegacyCodes
 
     /**
      * @return string|null first legacy folder name for a locale tag, or null.
-     *                      Matches on exact tag, then on base language.
+     *                      Matches on exact tag, then on the plain language, then on base language.
      */
     public static function toLegacy(string $tag): ?string
     {
-        $tag  = trim($tag);
-        $flip = array_flip(self::MAP);
-        if (isset($flip[$tag])) {
-            return $flip[$tag];
-        }
+        $tag = trim($tag);
         $base = explode('_', $tag)[0];
+        foreach ([$tag, $base] as $wanted) {
+            $folder = array_search($wanted, self::MAP, true);
+            if (false !== $folder) {
+                return $folder;
+            }
+        }
         foreach (self::MAP as $folder => $code) {
             if (explode('_', $code)[0] === $base) {
                 return $folder;

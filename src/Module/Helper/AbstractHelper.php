@@ -161,6 +161,8 @@ abstract class AbstractHelper
      * a complete miss returns the original key.
      *
      * @param array<string, scalar|null> $params
+     * @param string|null                $locale  another locale tag for this call only
+     * @param string|null                $context reserved for a later version, without effect
      */
     public function trans(
         string $key,
@@ -170,7 +172,7 @@ abstract class AbstractHelper
         ?string $locale = null,
         ?string $context = null
     ): string {
-        return \Xmf\I18n\Translation::translate((string) $this->dirname, $key, $params, $domain, $count);
+        return \Xmf\I18n\Translation::translate((string) $this->dirname, $key, $params, $domain, $count, $locale);
     }
 
     /**
