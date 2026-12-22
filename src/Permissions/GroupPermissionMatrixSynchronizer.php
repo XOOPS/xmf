@@ -41,7 +41,7 @@ final readonly class GroupPermissionMatrixSynchronizer
             $groupValues = $submittedPermissions[$capability] ?? [];
             foreach (is_array($groupValues) ? $groupValues : [] as $groupKey => $value) {
                 $groupId = (int) $groupKey;
-                if (isset($allowedGroups[$groupId]) && (string) $value !== '') {
+                if (isset($allowedGroups[$groupId]) && self::isTicked($value)) {
                     $groupIds[] = $groupId;
                 }
             }
@@ -52,5 +52,11 @@ final readonly class GroupPermissionMatrixSynchronizer
         }
 
         return true;
+    }
+
+    /** A ticked box posts a non-empty value; "0" and nested values are no tick. */
+    private static function isTicked(mixed $value): bool
+    {
+        return is_scalar($value) && !in_array((string) $value, ['', '0'], true);
     }
 }

@@ -77,20 +77,24 @@ final class CapabilityPermissionService
         $groupIds = $user instanceof \XoopsUser
             ? array_values(array_map('intval', $user->getGroups()))
             : [$this->anonymousGroupId];
-        $groupRights = $this->groupRights($moduleId, $capability);
-        $userRows = $this->userRows($moduleId, $userId);
+        try {
+            $groupRights = $this->groupRights($moduleId, $capability);
+            $userRows = $this->userRows($moduleId, $userId);
 
-        return array_values(array_filter(
-            $itemIds,
-            fn(int $itemId): bool => EffectivePermissionResolver::isAllowed(
-                $userId,
-                $groupIds,
-                $capability,
-                $scope === null ? $itemId : $this->scopes->sourceItemId($moduleId, $scope, $itemId),
-                $groupRights,
-                $userRows,
-            ),
-        ));
+            return array_values(array_filter(
+                $itemIds,
+                fn(int $itemId): bool => EffectivePermissionResolver::isAllowed(
+                    $userId,
+                    $groupIds,
+                    $capability,
+                    $scope === null ? $itemId : $this->scopes->sourceItemId($moduleId, $scope, $itemId),
+                    $groupRights,
+                    $userRows,
+                ),
+            ));
+        } catch (PermissionReadException) {
+            return []; // rights that cannot be read are not granted
+        }
     }
 
     /** Drop cached rows, e.g. after saving a matrix in the same request. */

@@ -148,19 +148,28 @@ final class PermissionMatrixService
         $names = self::names($capabilities);
         $field = static fn(string $name): array => is_array($submission[$name] ?? null) ? $submission[$name] : [];
 
-        $groupsSaved = (new GroupPermissionMatrixSynchronizer($this->groups))->synchronize(
+        $previous = [];
+        foreach ($names as $name) {
+            $previous[$name] = $this->groups->groupIds($name, $itemId, $moduleId);
+        }
+
+        $saved = (new GroupPermissionMatrixSynchronizer($this->groups))->synchronize(
             $moduleId,
             $names,
             array_keys($this->groupLabels()),
             $field(self::FIELD_GROUPS),
             $this->adminGroupIds,
             $itemId,
-        );
-        if (!$groupsSaved) {
-            return false;
+        ) && $this->saveUsers($moduleId, $capabilities, $submission, $itemId, $actorUserId, $reason, $scope);
+        if (!$saved) {
+            // New group grants must not stay beside user denials that were not saved.
+            $synchronizer = new GroupPermissionSynchronizer($this->groups);
+            foreach ($previous as $name => $groupIds) {
+                $synchronizer->synchronize($moduleId, $name, $itemId, $groupIds);
+            }
         }
 
-        return $this->saveUsers($moduleId, $capabilities, $submission, $itemId, $actorUserId, $reason, $scope);
+        return $saved;
     }
 
     /**
@@ -240,8 +249,10 @@ final class PermissionMatrixService
             return false;
         }
         if (!$own) {
-            return $this->clearItem($moduleId, $capabilities, $itemId)
-                && $this->scopes->setOwnRights($moduleId, $scope, $itemId, false);
+            // The switch goes first: rows left by a failed delete are ignored while the
+            // item inherits, and are replaced when it gets own rights again.
+            return $this->scopes->setOwnRights($moduleId, $scope, $itemId, false)
+                && $this->clearItem($moduleId, $capabilities, $itemId);
         }
 
         $source = $this->scopes->sourceItemId($moduleId, $scope, $itemId);

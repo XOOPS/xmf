@@ -148,6 +148,7 @@ final class PermissionWorkbench
         $posted = is_array($submission[self::FIELD] ?? null) ? $submission[self::FIELD] : [];
         $shown = is_array($submission[self::FIELD_CELLS] ?? null) ? $submission[self::FIELD_CELLS] : [];
         $own = is_array($submission[self::FIELD_OWN] ?? null) ? $submission[self::FIELD_OWN] : [];
+        $inherited = $this->inheriting($moduleId, $sections);
         $changed = $this->saveOwnRights($moduleId, $sections, $own);
         if ($changed === false) {
             return false;
@@ -170,11 +171,22 @@ final class PermissionWorkbench
                     continue;
                 }
 
+                // Without scripts the boxes of an item that inherited were disabled and
+                // sent nothing. Keep the rights that the switch has just copied.
+                if (
+                    isset($inherited[$section->key][$itemId])
+                    && !in_array(true, (array) ($submission[self::FIELD_PACKED] ?? []), true)
+                    && !self::hasTicks($posted[$section->key] ?? null, $itemId)
+                ) {
+                    continue;
+                }
+
                 $desired = $this->adminGroupIds;
                 $ticked = $posted[$section->key][$capability][$itemId] ?? [];
                 foreach (is_array($ticked) ? $ticked : [] as $groupId => $value) {
                     if (
-                        isset($knownGroups[(int) $groupId]) && (string) $value !== ''
+                        isset($knownGroups[(int) $groupId]) && is_scalar($value)
+                        && !in_array((string) $value, ['', '0'], true)
                         && !in_array((int) $groupId, $section->excludedGroups, true)
                     ) {
                         $desired[] = (int) $groupId;
@@ -205,6 +217,7 @@ final class PermissionWorkbench
             self::FIELD => \Xmf\Request::hasVar(self::FIELD_PACKED, 'POST')
                 ? self::unpack(\Xmf\Request::getString(self::FIELD_PACKED, '', 'POST'))
                 : (array) \Xmf\Request::getArray(self::FIELD, [], 'POST'),
+            self::FIELD_PACKED => [\Xmf\Request::hasVar(self::FIELD_PACKED, 'POST')],
             self::FIELD_CELLS => (array) \Xmf\Request::getArray(self::FIELD_CELLS, [], 'POST'),
             self::FIELD_OWN => (array) \Xmf\Request::getArray(self::FIELD_OWN, [], 'POST'),
         ];
@@ -257,6 +270,18 @@ final class PermissionWorkbench
         }
 
         return $changed;
+    }
+
+    /** Whether any capability of the section was sent for the item. */
+    private static function hasTicks(mixed $capabilities, int $itemId): bool
+    {
+        foreach (is_array($capabilities) ? $capabilities : [] as $items) {
+            if (is_array($items) && !empty($items[$itemId])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

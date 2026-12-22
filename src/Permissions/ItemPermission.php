@@ -57,18 +57,14 @@ class ItemPermission
      */
     public function savePermissions(int $itemId, array $groupIds, string $permName): bool
     {
-        $handler = $this->handler();
         $moduleId = $this->moduleId();
-        if ($moduleId < 0 || !$handler->deleteByModule($moduleId, $permName, $itemId)) {
+        if ($moduleId <= 0 || $itemId < 0 || trim($permName) === '') {
             return false;
         }
-        foreach (array_unique(array_map('intval', $groupIds)) as $groupId) {
-            if ($groupId > 0 && !$handler->addRight($permName, $itemId, $groupId, $moduleId)) {
-                return false;
-            }
-        }
 
-        return true;
+        // Puts the previous groups back when a write fails.
+        return (new GroupPermissionSynchronizer(new CoreGroupPermissionGateway($this->handler())))
+            ->synchronize($moduleId, $permName, $itemId, array_values($groupIds));
     }
 
     /** Remove the item's rows of the permission name given to the constructor. */
@@ -96,7 +92,9 @@ class ItemPermission
     private function moduleId(): int
     {
         if ($this->moduleId === null) {
-            $module = xoops_getHandler('module')->getByDirname($this->moduleDirname);
+            /** @var \XoopsModuleHandler|false $handler */
+            $handler = xoops_getHandler('module');
+            $module = is_object($handler) ? $handler->getByDirname($this->moduleDirname) : null;
             $this->moduleId = is_object($module) ? (int) $module->getVar('mid') : -1;
         }
 

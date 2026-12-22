@@ -14,6 +14,9 @@ final class PermissionScopeStore
 {
     public const TABLE = 'xmf_permission_scopes';
 
+    /** MySQL error number of a missing table. */
+    private const NO_SUCH_TABLE = 1146;
+
     /** @var array<string, array<int, true>> "moduleId:scope" => item ids */
     private array $cache = [];
 
@@ -44,6 +47,8 @@ final class PermissionScopeStore
 
     /**
      * @return array<int, true> item ids with their own rights
+     *
+     * @throws PermissionReadException when the rows could not be read
      */
     public function ownItems(int $moduleId, string $scope): array
     {
@@ -53,15 +58,22 @@ final class PermissionScopeStore
         }
 
         $table = $this->db->prefix($this->tableName);
-        $result = $this->db->query(
-            "SELECT `item_id` FROM `{$table}` WHERE `module_id` = " . $moduleId
-            . ' AND `scope` = ' . $this->db->quote($scope),
-        );
-        $items = [];
-        if ($result !== false) {
-            while (false !== ($row = $this->db->fetchArray($result))) {
-                $items[(int) $row['item_id']] = true;
+        $sql = "SELECT `item_id` FROM `{$table}` WHERE `module_id` = " . $moduleId
+            . ' AND `scope` = ' . $this->db->quote($scope);
+        $result = $this->db->query($sql);
+        if ($result === false) {
+            // No table yet means that nothing was ever stored. Any other failure must
+            // not look like "no rows": a stored denial would be ignored.
+            if ((int) $this->db->errno() !== self::NO_SUCH_TABLE) {
+                throw new PermissionReadException('Could not read the table "' . $this->tableName . '".');
             }
+
+            return [];
+        }
+
+        $items = [];
+        while (false !== ($row = $this->db->fetchArray($result))) {
+            $items[(int) $row['item_id']] = true;
         }
 
         return $this->cache[$key] = $items;
@@ -101,16 +113,19 @@ final class PermissionScopeStore
         }
 
         $table = $this->db->prefix($this->tableName);
-        $where = ' WHERE `module_id` = ' . $moduleId
-            . ' AND `scope` = ' . $this->db->quote($scope->name)
-            . ' AND `item_id` = ' . $itemId;
-        $ok = $this->db->exec('DELETE FROM `' . $table . '`' . $where) !== false;
-        if ($ok && $own) {
-            $ok = $this->db->exec(
-                "INSERT INTO `{$table}` (`module_id`, `scope`, `item_id`) VALUES ("
-                . $moduleId . ', ' . $this->db->quote($scope->name) . ', ' . $itemId . ')',
-            ) !== false;
+        unset($this->cache[$moduleId . ':' . $scope->name]);
+        // Never delete first when switching on: a failed insert would drop the own rights.
+        if ($own && $this->hasOwnRights($moduleId, $scope, $itemId)) {
+            return true;
         }
+        $ok = $this->db->exec(
+            $own
+                ? "INSERT INTO `{$table}` (`module_id`, `scope`, `item_id`) VALUES ("
+                    . $moduleId . ', ' . $this->db->quote($scope->name) . ', ' . $itemId . ')'
+                : "DELETE FROM `{$table}` WHERE `module_id` = " . $moduleId
+                    . ' AND `scope` = ' . $this->db->quote($scope->name)
+                    . ' AND `item_id` = ' . $itemId,
+        ) !== false;
         unset($this->cache[$moduleId . ':' . $scope->name]);
 
         return $ok;

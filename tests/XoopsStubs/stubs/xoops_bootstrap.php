@@ -387,13 +387,13 @@ if (!class_exists('XoopsDatabase')) {
             return $table !== '' ? "{$this->prefix}_{$table}" : $this->prefix;
         }
 
-        public function query(string $sql): int|bool
+        public function query(string $sql): int|bool|object
         {
             $this->queryLog[] = $sql;
             return true;
         }
 
-        public function queryF(string $sql): int|bool
+        public function queryF(string $sql): int|bool|object
         {
             return $this->query($sql);
         }
@@ -879,6 +879,14 @@ if (!class_exists('XoopsGrouppermHandler')) {
             $allowedGroups = $this->rights[$gperm_name][$gperm_itemid] ?? [];
 
             return array_intersect($groups, $allowedGroups) !== [];
+        }
+
+        /**
+         * @return int[]
+         */
+        public function getGroupIds(string $gperm_name, int $gperm_itemid, int $gperm_modid = 1): array
+        {
+            return array_values($this->rights[$gperm_name][$gperm_itemid] ?? []);
         }
 
         /**

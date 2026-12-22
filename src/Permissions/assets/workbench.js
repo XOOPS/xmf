@@ -79,11 +79,18 @@
             bar.querySelector('[data-xmfwb=changes]').textContent = format(changes === 1 ? root.dataset.labelChange : root.dataset.labelChanges, changes);
         }
 
+        /** The boxes that a toggle changes: enabled and not filtered out. */
+        function isEditable(box) {
+            return !box.disabled && !box.closest('tr').hidden && !box.parentElement.hidden;
+        }
+
         function updateToggles(table) {
             table.querySelectorAll('[data-toggle-group]:not([disabled]),[data-toggle-item]').forEach((toggle) => {
                 const attr = toggle.dataset.toggleGroup !== undefined ? 'g' : 'i';
                 const id = toggle.dataset.toggleGroup !== undefined ? toggle.dataset.toggleGroup : toggle.dataset.toggleItem;
-                const targets = Array.from(table.querySelectorAll('td.xmfwb-cell input[name][data-' + attr + '="' + id + '"]'));
+                const all = Array.from(table.querySelectorAll('td.xmfwb-cell input[name][data-' + attr + '="' + id + '"]'));
+                const editable = all.filter(isEditable);
+                const targets = editable.length ? editable : all;
                 const on = targets.filter((b) => b.checked).length;
                 toggle.checked = targets.length > 0 && on === targets.length;
                 toggle.indeterminate = on > 0 && on < targets.length;
@@ -98,7 +105,7 @@
                 const attr = t.dataset.toggleGroup !== undefined ? 'g' : 'i';
                 const id = t.dataset.toggleGroup !== undefined ? t.dataset.toggleGroup : t.dataset.toggleItem;
                 table.querySelectorAll('td.xmfwb-cell input[name][data-' + attr + '="' + id + '"]').forEach((b) => {
-                    if (!b.disabled && !b.closest('tr').hidden && !b.parentElement.hidden) {
+                    if (isEditable(b)) {
                         b.checked = t.checked;
                     }
                 });
@@ -251,10 +258,10 @@
                 table.querySelectorAll('.xmfwb-item').forEach((header) => {
                     const hide = query !== '' && !header.dataset.label.includes(query);
                     const id = header.querySelector('[data-toggle-item]').dataset.toggleItem;
-                    if (flipped) {
-                        header.hidden = hide;
-                        table.querySelectorAll('td.xmfwb-cell[data-i="' + id + '"]').forEach((cell) => { cell.hidden = hide; });
-                    } else {
+                    // Reset what the other orientation may have hidden.
+                    header.hidden = flipped && hide;
+                    table.querySelectorAll('td.xmfwb-cell[data-i="' + id + '"]').forEach((cell) => { cell.hidden = flipped && hide; });
+                    if (!flipped) {
                         header.parentElement.hidden = hide;
                     }
                 });
@@ -300,6 +307,9 @@
                         data.delete(name);
                     }
                 });
+                if (data.get('xmf_perm_packed')) {
+                    packed.unshift(data.get('xmf_perm_packed')); // another workbench in this form
+                }
                 data.set('xmf_perm_packed', packed.join(','));
                 if (data.has('xmf_perm_end')) {
                     data.delete('xmf_perm_end');

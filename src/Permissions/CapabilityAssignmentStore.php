@@ -12,6 +12,9 @@ final class CapabilityAssignmentStore
 {
     public const TABLE = 'xmf_permission_assignments';
 
+    /** MySQL error number of a missing table. */
+    private const NO_SUCH_TABLE = 1146;
+
     public function __construct(
         private readonly \XoopsDatabase $db,
         private readonly string $tableName = self::TABLE,
@@ -77,6 +80,8 @@ final class CapabilityAssignmentStore
 
     /**
      * @return list<PermissionAssignment>
+     *
+     * @throws PermissionReadException when the rows could not be read
      */
     private function select(string $where): array
     {
@@ -86,6 +91,12 @@ final class CapabilityAssignmentStore
                . ' ORDER BY `item_id`, `subject_type`, `subject_id`, `capability_name`';
         $result = $this->db->query($sql);
         if ($result === false) {
+            // No table yet means that nothing was ever stored. Any other failure must
+            // not look like "no rows": a stored denial would be ignored.
+            if ((int) $this->db->errno() !== self::NO_SUCH_TABLE) {
+                throw new PermissionReadException('Could not read the table "' . $this->tableName . '".');
+            }
+
             return [];
         }
 

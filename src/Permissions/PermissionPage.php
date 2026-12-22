@@ -102,7 +102,11 @@ final class PermissionPage
             $submission[self::FIELD_USERS_ITEM] = \Xmf\Request::getInt(self::FIELD_USERS_ITEM, -1, 'POST');
         }
         $user = $GLOBALS['xoopsUser'] ?? null;
-        $changed = $this->save($submission, $user instanceof \XoopsUser ? (int) $user->getVar('uid') : null);
+        try {
+            $changed = $this->save($submission, $user instanceof \XoopsUser ? (int) $user->getVar('uid') : null);
+        } catch (PermissionReadException) {
+            $changed = false;
+        }
 
         redirect_header(
             $url,

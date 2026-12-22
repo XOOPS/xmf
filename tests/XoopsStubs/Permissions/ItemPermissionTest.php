@@ -11,12 +11,38 @@ final class ItemPermissionTest extends TestCase
 {
     protected function setUp(): void
     {
-        $GLOBALS['xoops_test_handlers']['groupperm'] = new \XoopsGrouppermHandler();
+        // The database answers 1, so the lock of the item is granted.
+        $database = new class () extends \XoopsDatabase {
+            public function query(string $sql): object
+            {
+                return new \stdClass();
+            }
+
+            public function fetchArray($result): array
+            {
+                return [1];
+            }
+        };
+        $GLOBALS['xoops_test_handlers']['groupperm'] = new class ($database) extends \XoopsGrouppermHandler {
+            public function __construct(\XoopsDatabase $db)
+            {
+                $this->db = $db;
+            }
+        };
+        $GLOBALS['xoops_test_handlers']['module'] = new class () extends \XoopsModuleHandler {
+            public function getByDirname(string $dirname): \XoopsModule|false
+            {
+                $module = new \XoopsModule();
+                $module->setVar('mid', 7);
+
+                return $module;
+            }
+        };
     }
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['xoops_test_handlers']['groupperm']);
+        unset($GLOBALS['xoops_test_handlers']['groupperm'], $GLOBALS['xoops_test_handlers']['module']);
     }
 
     public function testNothingGrantedIsDenied(): void

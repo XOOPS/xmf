@@ -70,7 +70,7 @@ final class PermissionMatrixSubmissionNormalizer
             }
 
             foreach (array_keys($denials) as $capability) {
-                $assignments[] = new PermissionAssignment(
+                $assignments[$subjectId . ':' . $capability] = new PermissionAssignment(
                     $subjectType,
                     $subjectId,
                     $capability,
@@ -84,7 +84,8 @@ final class PermissionMatrixSubmissionNormalizer
                     continue;
                 }
 
-                $assignments[] = new PermissionAssignment(
+                // Two rows can name the same user; a denial from either one wins.
+                $assignments[$subjectId . ':' . $capability] ??= new PermissionAssignment(
                     $subjectType,
                     $subjectId,
                     $capability,
@@ -94,7 +95,7 @@ final class PermissionMatrixSubmissionNormalizer
             }
         }
 
-        return $assignments;
+        return array_values($assignments);
     }
 
     /**
@@ -129,11 +130,17 @@ final class PermissionMatrixSubmissionNormalizer
                 continue;
             }
 
-            if (array_key_exists($rowKey, $rowValues) || array_key_exists((int) $rowKey, $rowValues)) {
+            if (self::isTicked($rowValues[$rowKey] ?? $rowValues[(int) $rowKey] ?? '')) {
                 $capabilities[$capability] = true;
             }
         }
 
         return $capabilities;
+    }
+
+    /** A ticked box posts a non-empty value; "0" and nested values are no tick. */
+    private static function isTicked(mixed $value): bool
+    {
+        return is_scalar($value) && !in_array((string) $value, ['', '0'], true);
     }
 }
