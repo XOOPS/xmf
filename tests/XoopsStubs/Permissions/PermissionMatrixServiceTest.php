@@ -304,7 +304,7 @@ final class PermissionMatrixServiceTest extends TestCase
         [$workbench, $sections] = $this->workbench();
 
         $this->expectException(\InvalidArgumentException::class);
-        new PermissionPage(7, $sections, [], 'nope', 'permissions.php', null, $workbench, $this->service);
+        new PermissionPage(7, $sections, [], 'nope', 'permissions.php', null, $workbench, $this->service); // NOSONAR the constructor is under test
     }
 
     public function testDeleteItemRemovesRightsAndTheOwnMarker(): void

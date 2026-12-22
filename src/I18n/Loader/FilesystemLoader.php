@@ -137,7 +137,7 @@ final class FilesystemLoader implements CatalogLoaderInterface
         ob_start();
         try {
             $data = (static function (string $__xmf_i18n_catalog_path__) {
-                return require $__xmf_i18n_catalog_path__;
+                return require $__xmf_i18n_catalog_path__; // NOSONAR include_once would give true, not the array, on a second read
             })($path);
         } catch (\Throwable) {
             return null;

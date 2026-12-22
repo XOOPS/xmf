@@ -123,7 +123,7 @@ final class FileCatalogCache implements CatalogCacheInterface
             if (false === @file_put_contents($tmp, $body, LOCK_EX)) {
                 return;
             }
-            @chmod($tmp, 0664);
+            @chmod($tmp, 0664); // NOSONAR cache of public texts; the web server and the CLI user may differ
 
             if (!@rename($tmp, $file)) {
                 @unlink($tmp);
@@ -208,7 +208,7 @@ final class FileCatalogCache implements CatalogCacheInterface
         ob_start();
         try {
             return (static function (string $__xmf_i18n_cache_path__) {
-                return require $__xmf_i18n_cache_path__;
+                return require $__xmf_i18n_cache_path__; // NOSONAR include_once would give true, not the array, on a second read
             })($file);
         } catch (\Throwable) {
             return null;

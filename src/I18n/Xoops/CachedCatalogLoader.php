@@ -132,7 +132,7 @@ final class CachedCatalogLoader implements CatalogLoaderInterface
                 return '';
             }
             try {
-                $module = class_exists(\XoopsModule::class) ? \XoopsModule::getByDirname($dirname) : null;
+                $module = class_exists(\XoopsModule::class) ? \XoopsModule::getByDirname($dirname) : null; // NOSONAR the core method returns the module
 
                 return (null !== $module) ? (string) $module->getVar('version', 'n') : '';
             } catch (\Throwable) {
@@ -189,7 +189,7 @@ final class CachedCatalogLoader implements CatalogLoaderInterface
             $parts[] = $path . ':' . ($mtime ?: 0) . ':' . ($size ?: 0);
         }
 
-        $stamp = sha1(implode('|', $parts));
+        $stamp = hash('sha256', implode('|', $parts));
         $key   = $memoKey . '|' . $stamp;
 
         $this->stampMemo[$memoKey] = $key;

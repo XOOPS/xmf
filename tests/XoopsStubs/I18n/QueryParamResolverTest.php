@@ -150,7 +150,7 @@ final class QueryParamResolverTest extends TestCase
         return [
             'protocol-relative host injection'   => ['//evil.com/x', null],
             'backslash host injection'            => ['/\\evil.com', null],
-            'absolute URL with host'              => ['http://evil.com/', null],
+            'absolute URL with host'              => ['https://evil.com/', null],
             'percent-encoded CRLF header injection' => ["/x%0d%0aSet-Cookie:", null],
             'valid same-origin path strips lang'  => ['/x?lang=fr&a=1', (defined('XOOPS_URL') ? rtrim((string) XOOPS_URL, '/') : '') . '/x?a=1'],
             // K-05: encoded backslash variants must fail closed even though

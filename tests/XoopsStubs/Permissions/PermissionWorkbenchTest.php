@@ -186,13 +186,13 @@ final class PermissionWorkbenchTest extends TestCase
     public function testSectionValidation(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new PermissionSection('Bad Key', 'x', [new CapabilityDefinition('a', 'A')], []);
+        new PermissionSection('Bad Key', 'x', [new CapabilityDefinition('a', 'A')], []); // NOSONAR the constructor is under test
     }
 
     public function testSectionNeedsACapability(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new PermissionSection('empty', 'x', [], [1 => 'a']);
+        new PermissionSection('empty', 'x', [], [1 => 'a']); // NOSONAR the constructor is under test
     }
 
     public function testRendererOutput(): void
