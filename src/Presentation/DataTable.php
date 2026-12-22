@@ -118,7 +118,8 @@ final class DataTable
                 $cells[$column->key] = $column->format($row[$column->key] ?? null, $row)->toArray();
             }
 
-            $actionRow = array_key_exists('id', $row) ? $row : $row + ['id' => $row[$this->idField] ?? null];
+            // {id} of an action is the id of the row, also when another column is called "id".
+            $actionRow = array_key_exists($this->idField, $row) ? ['id' => $row[$this->idField]] + $row : $row + ['id' => null];
             $actions = [];
             foreach ($this->actions as $action) {
                 if ($action->isVisible($actionRow)) {

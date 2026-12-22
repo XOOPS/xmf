@@ -55,6 +55,7 @@ class VersionManager
      * @param string                $label     Human-readable version label
      * @param int                   $createdBy User ID creating this version
      *
+     * @throws \InvalidArgumentException when the entity has not been saved yet
      * @throws \RuntimeException when the snapshot cannot be stored
      * @throws \JsonException    when a value is not valid UTF-8
      */
@@ -65,6 +66,9 @@ class VersionManager
     ): VersionSnapshot {
         $entityType = $entity->getEntityType();
         $entityId = $entity->getEntityId();
+        if ($entityId <= 0) {
+            throw new \InvalidArgumentException("Save the {$entityType} first: it has no id yet");
+        }
         $data = $this->captureData($entity);
         $now = time();
 

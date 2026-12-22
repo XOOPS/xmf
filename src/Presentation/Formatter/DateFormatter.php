@@ -18,14 +18,12 @@ final readonly class DateFormatter implements FormatterInterface
         if ($value instanceof \DateTimeInterface) {
             return Cell::text($value->format($this->format));
         }
-        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
-            return Cell::text((new \DateTimeImmutable('@' . $value))->format($this->format));
-        }
-        if (is_string($value) && '' !== trim($value)) {
+        if (is_int($value) || (is_string($value) && '' !== trim($value))) {
+            $isTimestamp = is_int($value) || ctype_digit($value);
             try {
-                return Cell::text((new \DateTimeImmutable($value))->format($this->format));
-            } catch (\Exception) {
-                return Cell::text($value);
+                return Cell::text((new \DateTimeImmutable($isTimestamp ? '@' . $value : $value))->format($this->format));
+            } catch (\Throwable) {
+                return Cell::text((string) $value);
             }
         }
 

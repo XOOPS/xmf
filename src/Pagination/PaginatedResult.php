@@ -103,7 +103,10 @@ final class PaginatedResult implements \JsonSerializable
 
     public function offset(): int
     {
-        return ($this->page - 1) * $this->perPage;
+        // The page often comes from the URL: a huge number must not overflow to a float.
+        return $this->page - 1 > intdiv(PHP_INT_MAX, $this->perPage)
+            ? PHP_INT_MAX
+            : ($this->page - 1) * $this->perPage;
     }
 
     public function count(): int

@@ -74,7 +74,10 @@ trait VersionableTrait
         $vars = $this->vars;
         foreach ($vars as $key => $meta) {
             /** @var array{data_type?: int} $meta */
-            if (isset($meta['data_type']) && $meta['data_type'] === XOBJ_DTYPE_INT) {
+            if (
+                isset($meta['data_type']) && $meta['data_type'] === XOBJ_DTYPE_INT
+                && !in_array($key, self::VERSION_FIELDS, true)
+            ) {
                 /** @var int|numeric-string|null $value */
                 $value = $this->getVar($key, 'n');
 

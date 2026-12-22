@@ -88,12 +88,11 @@ class Migrate
             // XMF historically documented dotted schema names and many released
             // modules consequently ship e.g. module_2.4_migrate.yml. Prefer the
             // canonical SemVer-derived name, but retain read compatibility with
-            // those packages during the XOOPS 2.8 transition.
-            $versionParts = explode('.', $rawVersion);
+            // those packages during the XOOPS 2.8 transition. Only names of this very
+            // version count: the schema of another one could drop columns.
             $legacyVersions = array_unique([
                 $rawVersion,
                 preg_replace('/(?:\.0)+$/', '', $rawVersion),
-                count($versionParts) >= 2 ? $versionParts[0] . '.' . $versionParts[1] : '',
             ]);
             foreach ($legacyVersions as $legacyVersion) {
                 if (!is_string($legacyVersion) || '' === $legacyVersion) {

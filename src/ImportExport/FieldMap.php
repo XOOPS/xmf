@@ -55,13 +55,8 @@ final class FieldMap
             $mapped[$mapping['target']] = $value;
             $consumed[$source] = true;
         }
-        foreach ($row as $name => $value) {
-            if (!isset($consumed[$name])) {
-                $mapped[$name] = $value;
-            }
-        }
-
-        return $mapped + $this->defaults;
+        // A mapped value wins over a column that already has the target name.
+        return $mapped + array_diff_key($row, $consumed) + $this->defaults;
     }
 
     /** @return list<string> */
