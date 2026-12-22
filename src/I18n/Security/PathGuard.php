@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace Xmf\I18n\Security;
 
+use Xmf\I18n\Locale\LocaleTag;
+
 /**
  * Fail-closed filesystem path validation for the Xmf\I18n engine.
  *
@@ -229,6 +231,17 @@ final class PathGuard
         }
 
         return $value;
+    }
+
+    /**
+     * Validate a locale tag component, delegating canonical-form checking to
+     * {@see LocaleTag::assertCanonical()}. Fail-closed: never rewrites.
+     *
+     * @throws PathException
+     */
+    public static function locale(string $value): string
+    {
+        return LocaleTag::assertCanonical($value);
     }
 
     /**

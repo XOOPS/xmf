@@ -27,30 +27,40 @@ namespace Xmf\I18n;
  */
 final class BlockPosition
 {
-    /** XOOPS convention: integer representing the left/start side */
+    /** XOOPS convention: integer representing the left/start side (XOOPS_SIDEBLOCK_LEFT) */
     public const DEFAULT_LEFT  = 0;
 
-    /** XOOPS convention: integer representing the right/end side */
+    /** XOOPS convention: integer representing the right/end side (XOOPS_SIDEBLOCK_RIGHT) */
     public const DEFAULT_RIGHT = 1;
 
     /**
-     * Map a side integer to logical class based on convention.
+     * Map a side integer to logical class based on convention and direction.
      *
-     * @param int $side       Physical side (XOOPS: 0=left, 1=right in LTR context)
-     * @param int $leftValue  What integer represents "left" in your CMS
-     * @param int $rightValue What integer represents "right" in your CMS
+     * Composes with {@see getStartValue()}/{@see getEndValue()}: for any
+     * direction $d, toLogical(getStartValue($d), ..., $d) === 'start' and
+     * toLogical(getEndValue($d), ..., $d) === 'end'.
+     *
+     * @param int    $side       Physical side (convention: 0=left, 1=right in LTR context)
+     * @param int    $leftValue  What integer represents "left" in your CMS
+     * @param int    $rightValue What integer represents "right" in your CMS
+     * @param string $direction  'ltr' or 'rtl'; additive parameter — default 'ltr'
+     *                           preserves the pre-existing (direction-blind) behaviour
      *
      * @return string 'start', 'end', or 'center'
      */
     public static function toLogical(
         int $side,
         int $leftValue = self::DEFAULT_LEFT,
-        int $rightValue = self::DEFAULT_RIGHT
+        int $rightValue = self::DEFAULT_RIGHT,
+        string $direction = Direction::LTR
     ): string {
-        if ($side === $leftValue) {
+        $startValue = self::getStartValue($direction, $leftValue, $rightValue);
+        $endValue   = self::getEndValue($direction, $leftValue, $rightValue);
+
+        if ($side === $startValue) {
             return 'start';
         }
-        if ($side === $rightValue) {
+        if ($side === $endValue) {
             return 'end';
         }
         return 'center';
@@ -59,18 +69,21 @@ final class BlockPosition
     /**
      * Get CSS class for a block position.
      *
-     * @param int $side       Physical side value from database
-     * @param int $leftValue  What represents "left"
-     * @param int $rightValue What represents "right"
+     * @param int    $side       Physical side value from database
+     * @param int    $leftValue  What represents "left"
+     * @param int    $rightValue What represents "right"
+     * @param string $direction  'ltr' or 'rtl'; additive parameter — default 'ltr'
+     *                           preserves the pre-existing (direction-blind) behaviour
      *
      * @return string CSS class: 'block-start', 'block-end', or 'block-center'
      */
     public static function toCssClass(
         int $side,
         int $leftValue = self::DEFAULT_LEFT,
-        int $rightValue = self::DEFAULT_RIGHT
+        int $rightValue = self::DEFAULT_RIGHT,
+        string $direction = Direction::LTR
     ): string {
-        $logical = self::toLogical($side, $leftValue, $rightValue);
+        $logical = self::toLogical($side, $leftValue, $rightValue, $direction);
         return "block-{$logical}";
     }
 

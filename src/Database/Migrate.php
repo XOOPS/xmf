@@ -69,6 +69,8 @@ class Migrate
             throw new \RuntimeException('No tables established in module');
         }
 
+        $rawVersion = $module->getInfo('version');
+        $rawVersion = is_scalar($rawVersion) ? (string) $rawVersion : '';
         $version = preg_replace_callback(
             '/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/',
             function ($match) {
@@ -78,10 +80,32 @@ class Migrate
                 }
                 return $semver;
             },
-            $module->getInfo('version')
+            $rawVersion
         );
 
         $this->tableDefinitionFile = $this->helper->path("sql/{$dirname}_{$version}_migrate.yml");
+        if (!is_file($this->tableDefinitionFile)) {
+            // XMF historically documented dotted schema names and many released
+            // modules consequently ship e.g. module_2.4_migrate.yml. Prefer the
+            // canonical SemVer-derived name, but retain read compatibility with
+            // those packages during the XOOPS 2.8 transition.
+            $versionParts = explode('.', $rawVersion);
+            $legacyVersions = array_unique([
+                $rawVersion,
+                preg_replace('/(?:\.0)+$/', '', $rawVersion),
+                count($versionParts) >= 2 ? $versionParts[0] . '.' . $versionParts[1] : '',
+            ]);
+            foreach ($legacyVersions as $legacyVersion) {
+                if (!is_string($legacyVersion) || '' === $legacyVersion) {
+                    continue;
+                }
+                $legacyFile = $this->helper->path("sql/{$dirname}_{$legacyVersion}_migrate.yml");
+                if (is_file($legacyFile)) {
+                    $this->tableDefinitionFile = $legacyFile;
+                    break;
+                }
+            }
+        }
         $this->tableHandler = new Tables();
     }
 
