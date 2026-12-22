@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+Planned as 1.6.0, for XOOPS 2.8.
+
+### Added
+
+* `Xmf\I18n`: translation engine with file catalogs, a fallback chain that ends in the existing language constants, plural rules, locale negotiation, a locale registry and database overrides.
+* `Xmf\Permissions`: capabilities, permission matrix, workbench and scopes on top of the group permission gateway of 1.5.
+* `Xmf\ImportExport`, `Xmf\Pagination` and `Xmf\Presentation`: file formats, paginated results and data tables.
+* `Module\Helper`: `trans()`, `transAdmin()`, `transUser()`, `transMail()` and `transCore()`. A helper keeps its module name before the module is installed, so install callbacks can load language files.
+* `BlockPosition::toLogical()` and `toCssClass()` accept a text direction. The default keeps the 1.5 result.
+* `Security\PathGuard::locale()` validates a locale tag.
+
+### Changed
+
+* `Database\Migrate` also finds schema files with a dotted version, for example `module_2.4_migrate.yml`, when the canonical name does not exist.
+* `Translator::keyFor()` also recognizes `_MODULE_MI_` constants, which the Profile module uses.
+
 ## [1.5.0] - 2026-12-17
 
 ### Changed
