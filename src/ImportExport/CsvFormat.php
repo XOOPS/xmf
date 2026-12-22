@@ -86,7 +86,7 @@ final readonly class CsvFormat implements FormatInterface
                     if ([] === $headers || in_array('', $headers, true)) {
                         throw new \InvalidArgumentException('CSV rows must have non-empty string keys.');
                     }
-                    $this->putRow($stream, $headers);
+                    $this->putRow($stream, array_map($this->normaliseValue(...), $headers));
                 }
 
                 $unexpected = array_diff(array_keys($row), $headers);

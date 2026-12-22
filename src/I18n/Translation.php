@@ -90,7 +90,8 @@ final class Translation
      * Total function: returns $key unchanged when uninitialised or on any failure.
      *
      * @param array<string,mixed> $params
-     * @param string|null         $locale another locale tag for this call only
+     * @param string|null         $locale another locale tag for this call only; texts that the site
+     *                                    has overridden are used for the active locale only
      */
     public static function translate(
         string $dirname,

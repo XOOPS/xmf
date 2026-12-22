@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xmf\Test;
 
 use PHPUnit\Framework\TestCase;
+use Xmf\ImportExport\CsvFormat;
 use Xmf\ImportExport\FieldMap;
 use Xmf\Pagination\PaginatedResult;
 use Xmf\Permissions\CapabilityAssignmentStore;
@@ -53,6 +54,11 @@ final class ReviewFixesTest extends TestCase
         $map = (new FieldMap())->addMapping('quote', 'body', strtoupper(...));
 
         self::assertSame(['body' => 'A', 'x' => 1], $map->apply(['quote' => 'a', 'body' => 'raw', 'x' => 1]));
+    }
+
+    public function testCsvHeadersAreNeutralizedToo(): void
+    {
+        self::assertSame("'=1+1\nplain\n", (new CsvFormat())->write([['=1+1' => 'plain']]));
     }
 
     public function testAHugePageNumberDoesNotOverflow(): void

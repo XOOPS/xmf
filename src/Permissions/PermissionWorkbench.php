@@ -171,6 +171,8 @@ final class PermissionWorkbench
                     continue;
                 }
 
+                $desired = $this->adminGroupIds;
+                $ticked = $posted[$section->key][$capability][$itemId] ?? [];
                 // Without scripts the boxes of an item that inherited were disabled and
                 // sent nothing. Keep the rights that the switch has just copied.
                 if (
@@ -178,11 +180,8 @@ final class PermissionWorkbench
                     && !in_array(true, (array) ($submission[self::FIELD_PACKED] ?? []), true)
                     && !self::hasTicks($posted[$section->key] ?? null, $itemId)
                 ) {
-                    continue;
+                    $ticked = array_fill_keys($current[$section->key][$capability][$itemId] ?? [], '1');
                 }
-
-                $desired = $this->adminGroupIds;
-                $ticked = $posted[$section->key][$capability][$itemId] ?? [];
                 foreach (is_array($ticked) ? $ticked : [] as $groupId => $value) {
                     if (
                         isset($knownGroups[(int) $groupId]) && is_scalar($value)

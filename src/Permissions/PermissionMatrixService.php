@@ -142,6 +142,48 @@ final class PermissionMatrixService
         if ($moduleId <= 0 || !$this->ensureSchema()) {
             return false;
         }
+
+        return $this->locked(
+            $moduleId,
+            $itemId,
+            fn(): bool => $this->saveLocked($moduleId, $capabilities, $submission, $itemId, $actorUserId, $reason, $scope),
+        );
+    }
+
+    /**
+     * Run $operation while no other request changes the item. The lock spans the
+     * reads, both tables and a rollback, so a failed save cannot undo another one.
+     *
+     * @param callable(): bool $operation
+     *
+     * @return bool the result, or false when another request kept the item locked
+     */
+    private function locked(int $moduleId, int $itemId, callable $operation): bool
+    {
+        if (!$this->groups instanceof CoreGroupPermissionGateway) {
+            return $operation();
+        }
+
+        return $this->groups->withItemLock($moduleId, $itemId, function () use ($operation): bool {
+            $this->scopes->forget(); // another request may have changed them meanwhile
+
+            return $operation();
+        })['result'] === true;
+    }
+
+    /**
+     * @param list<CapabilityDefinition> $capabilities
+     * @param array<string, mixed>       $submission
+     */
+    private function saveLocked(
+        int $moduleId,
+        array $capabilities,
+        array $submission,
+        int $itemId,
+        ?int $actorUserId,
+        string $reason,
+        ?PermissionScope $scope,
+    ): bool {
         if ($scope !== null && $itemId > 0 && !$this->scopes->hasOwnRights($moduleId, $scope, $itemId)) {
             return false;
         }
@@ -247,6 +289,25 @@ final class PermissionMatrixService
         }
         if (!$this->ensureSchema()) {
             return false;
+        }
+
+        return $this->locked(
+            $moduleId,
+            $itemId,
+            fn(): bool => $this->setOwnRightsLocked($moduleId, $scope, $capabilities, $itemId, $own),
+        );
+    }
+
+    /** @param list<CapabilityDefinition> $capabilities */
+    private function setOwnRightsLocked(
+        int $moduleId,
+        PermissionScope $scope,
+        array $capabilities,
+        int $itemId,
+        bool $own,
+    ): bool {
+        if ($own === $this->hasOwnRights($moduleId, $scope, $itemId)) {
+            return true;
         }
         if (!$own) {
             // The switch goes first: rows left by a failed delete are ignored while the

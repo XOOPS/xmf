@@ -28,12 +28,18 @@ namespace Xmf\I18n\Parser;
  */
 final class PhpLiteral
 {
+    private const ENCODING = 'UTF-8';
+
     private const ESCAPES = [
         'n' => "\n", 't' => "\t", 'r' => "\r", 'v' => "\v", 'e' => "\e", 'f' => "\f",
         '\\' => '\\', '$' => '$', '"' => '"',
     ];
 
     /**
+     * @param string $path the file to read
+     *
+     * @return string its content
+     *
      * @throws ParseException when the file cannot be read
      */
     public static function readFile(string $path): string
@@ -49,6 +55,10 @@ final class PhpLiteral
     /**
      * The value of a quoted PHP string without variables, by the rules of PHP
      * and without running it.
+     *
+     * @param string $literal the literal with its quotes
+     *
+     * @return string the decoded text
      */
     public static function decode(string $literal): string
     {
@@ -61,7 +71,7 @@ final class PhpLiteral
             '/\\\\(?:([ntrvef\\\\$"])|([0-7]{1,3})|x([0-9A-Fa-f]{1,2})|u\{([0-9A-Fa-f]+)\})/',
             static function (array $match): string {
                 if (isset($match[4])) {
-                    return (string) mb_chr((int) hexdec($match[4]), 'UTF-8');
+                    return (string) mb_chr((int) hexdec($match[4]), self::ENCODING);
                 }
                 if (isset($match[3])) {
                     return chr((int) hexdec($match[3]) & 0xFF);
