@@ -64,7 +64,7 @@ final class PhpLiteral
                     return (string) mb_chr((int) hexdec($match[4]), 'UTF-8');
                 }
                 if (isset($match[3])) {
-                    return chr((int) hexdec($match[3]));
+                    return chr((int) hexdec($match[3]) & 0xFF);
                 }
                 if (isset($match[2])) {
                     return chr((int) octdec($match[2]) & 0xFF);

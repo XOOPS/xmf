@@ -54,7 +54,7 @@ final class ReviewFixesTest extends TestCase
     public function literalsAreDecodedLikePhpDoes(): void
     {
         foreach (['"caf\u{e9}"', '"a\e[0m"', '"\\\'"', '"\x41\101\$x\"\\\\"', "'it\\'s \\\\ \\n'", '"tab\t\q"'] as $literal) {
-            self::assertSame(eval('return ' . $literal . ';'), PhpLiteral::decode($literal), $literal);
+            self::assertSame(eval('return ' . $literal . ';'), PhpLiteral::decode($literal), $literal); // NOSONAR fixed literals; PHP itself is the reference
         }
     }
 

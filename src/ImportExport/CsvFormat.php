@@ -151,7 +151,8 @@ final readonly class CsvFormat implements FormatInterface
         }
 
         $value = (string) $value;
-        if (CsvFormulaPolicy::Escape === $this->formulaPolicy
+        if (
+            CsvFormulaPolicy::Escape === $this->formulaPolicy
             && 1 === preg_match('/^[=+\-@\t\r]/', $value)
             && !is_numeric($value)
         ) {
