@@ -9,6 +9,7 @@ Planned as 1.6.0, for XOOPS 2.8.
 * `Xmf\I18n`: translation engine with file catalogs, a fallback chain that ends in the existing language constants, plural rules, locale negotiation, a locale registry and database overrides.
 * `Xmf\Permissions`: capabilities, permission matrix, workbench and scopes on top of the group permission gateway of 1.5.
 * `Xmf\ImportExport`, `Xmf\Pagination` and `Xmf\Presentation`: file formats, paginated results and data tables.
+* `Xmf\Versioning`: stores versions of content objects, compares them and restores an earlier one. Taken from XMF 2.0 without its events.
 * `Module\Helper`: `trans()`, `transAdmin()`, `transUser()`, `transMail()` and `transCore()`. A helper keeps its module name before the module is installed, so install callbacks can load language files.
 * `BlockPosition::toLogical()` and `toCssClass()` accept a text direction. The default keeps the 1.5 result.
 * `Security\PathGuard::locale()` validates a locale tag. `PathGuard::resolveTarget()` accepts a path whose parent folders do not exist yet; `resolve()` stays as strict as in 1.5.
