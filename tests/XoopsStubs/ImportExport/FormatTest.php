@@ -30,13 +30,25 @@ final class FormatTest extends TestCase
         iterator_to_array((new CsvFormat())->read("name,name\nfirst,last\n"));
     }
 
-    public function testCsvCanNeutraliseSpreadsheetFormulaCellsExplicitly(): void
+    public function testCsvNeutralizesFormulasByDefaultAndKeepsNumbers(): void
     {
-        $csv = (new CsvFormat(formulaPolicy: CsvFormulaPolicy::Escape))->write([
+        $csv = (new CsvFormat())->write([
             ['value' => '=HYPERLINK("https://example.invalid")'],
+            ['value' => "\t=1+1"],
+            ['value' => '-cmd'],
+            ['value' => '-5.25'],
+            ['value' => -7],
         ]);
 
-        self::assertStringContainsString("'=HYPERLINK", $csv);
+        self::assertSame("value\n\"'=HYPERLINK(\"\"https://example.invalid\"\")\"\n\"'\t=1+1\"\n'-cmd\n-5.25\n-7\n", $csv);
+    }
+
+    public function testCsvPreservePolicyRoundTripsFormulas(): void
+    {
+        $format = new CsvFormat(formulaPolicy: CsvFormulaPolicy::Preserve);
+        $rows   = [['value' => '=A1']];
+
+        self::assertSame($rows, iterator_to_array($format->read($format->write($rows)), false));
     }
 
     public function testJsonAndFieldMapRoundTripUnicodeData(): void

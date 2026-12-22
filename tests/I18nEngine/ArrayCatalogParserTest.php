@@ -150,4 +150,21 @@ final class ArrayCatalogParserTest extends TestCase
             $parsed
         );
     }
+
+    #[Test]
+    public function writerCommentsCannotRunAsCode(): void
+    {
+        $code = (new ArrayCatalogWriter())->render(
+            ['_KEY' => 'Text'],
+            ['_KEY' => 'see ?><?php $GLOBALS["note"] = 1; //'],
+            'x */ $GLOBALS["header"] = 1; /*',
+        );
+
+        $tokens = array_filter(
+            \PhpToken::tokenize($code),
+            static fn(\PhpToken $token): bool => $token->is([T_CLOSE_TAG, T_INLINE_HTML, T_VARIABLE]),
+        );
+        self::assertSame([], $tokens);
+        self::assertSame(['_KEY' => 'Text'], $this->parser->parseCode($code));
+    }
 }

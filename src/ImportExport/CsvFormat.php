@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace Xmf\ImportExport;
 
-/** RFC-style CSV adapter with multiline-field support. */
+/**
+ * RFC-style CSV adapter with multiline-field support.
+ *
+ * Text that a spreadsheet would run as a formula gets a leading apostrophe.
+ * Numbers stay as they are. Pass CsvFormulaPolicy::Preserve for files that are
+ * only read back by read(), which does not remove the apostrophe.
+ */
 final readonly class CsvFormat implements FormatInterface
 {
     public function __construct(
         private string $delimiter = ',',
         private string $enclosure = '"',
         private string $escape = '',
-        private CsvFormulaPolicy $formulaPolicy = CsvFormulaPolicy::Preserve,
+        private CsvFormulaPolicy $formulaPolicy = CsvFormulaPolicy::Escape,
     ) {
         foreach (['delimiter' => $delimiter, 'enclosure' => $enclosure] as $name => $character) {
             if (1 !== strlen($character)) {
@@ -145,7 +151,10 @@ final readonly class CsvFormat implements FormatInterface
         }
 
         $value = (string) $value;
-        if (CsvFormulaPolicy::Escape === $this->formulaPolicy && 1 === preg_match('/^[=+\-@]/', $value)) {
+        if (CsvFormulaPolicy::Escape === $this->formulaPolicy
+            && 1 === preg_match('/^[=+\-@\t\r]/', $value)
+            && !is_numeric($value)
+        ) {
             return "'" . $value;
         }
 

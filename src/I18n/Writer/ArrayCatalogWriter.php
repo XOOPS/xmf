@@ -49,7 +49,8 @@ final class ArrayCatalogWriter
         $out = "<?php\n\ndeclare(strict_types=1);\n\n";
         if ('' !== $headerComment) {
             $out .= "/*\n";
-            foreach (explode("\n", $headerComment) as $line) {
+            // Text that ends the comment would run as PHP when the catalog is loaded.
+            foreach (explode("\n", str_replace('*/', '* /', $headerComment)) as $line) {
                 $out .= ' * ' . $line . "\n";
             }
             $out .= " */\n\n";
@@ -58,7 +59,8 @@ final class ArrayCatalogWriter
 
         foreach ($entries as $key => $value) {
             if (isset($notes[$key]) && '' !== $notes[$key]) {
-                $out .= '    // translators: ' . str_replace(["\r", "\n"], ' ', $notes[$key]) . "\n";
+                // A closing tag ends PHP mode even in a line comment.
+                $out .= '    // translators: ' . str_replace(["\r", "\n", '?>'], [' ', ' ', '? >'], $notes[$key]) . "\n";
             }
             $out .= '    ' . $this->exportString((string) $key) . ' => ' . $this->exportValue($value) . ",\n";
         }
