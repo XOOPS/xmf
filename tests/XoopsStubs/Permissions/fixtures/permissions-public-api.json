@@ -150,11 +150,12 @@
         "static fromXoops(): self"
     ],
     "Xmf\\Permissions\\PermissionSection": [
-        "__construct(string $key, string $title, array $capabilities, array $items, string $description = '', array $depths = array (\n), ?Xmf\\Permissions\\PermissionScope $scope = NULL): mixed",
+        "__construct(string $key, string $title, array $capabilities, array $items, string $description = '', array $depths = array (\n), ?Xmf\\Permissions\\PermissionScope $scope = NULL, array $excludedGroups = array (\n)): mixed",
         "capabilityNames(): array",
         "property ?Xmf\\Permissions\\PermissionScope $scope",
         "property array $capabilities",
         "property array $depths",
+        "property array $excludedGroups",
         "property array $items",
         "property string $description",
         "property string $key",
@@ -182,13 +183,16 @@
         "adminGroupIds(): array",
         "const FIELD",
         "const FIELD_CELLS",
+        "const FIELD_END",
         "const FIELD_OWN",
+        "const FIELD_PACKED",
         "groups(): array",
         "inheriting(int $moduleId, array $sections): array",
         "save(int $moduleId, array $sections, array $submission): int|false",
         "state(int $moduleId, array $sections): array",
         "static fromXoops(): self",
-        "static postedSubmission(): array"
+        "static postedSubmission(): array",
+        "static unpack(string $packed): array"
     ],
     "Xmf\\Permissions\\PermissionWorkbenchRenderer": [
         "__construct(array $labels = array (\n)): mixed",

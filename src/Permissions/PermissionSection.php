@@ -30,10 +30,14 @@ final readonly class PermissionSection
     /** @var array<int, int> item id => tree depth (0 = top level) */
     public array $depths;
 
+    /** @var list<int> groups that can never get these rights, for example guests */
+    public array $excludedGroups;
+
     /**
      * @param list<CapabilityDefinition> $capabilities
      * @param array<int, string>         $items
      * @param array<int, int>            $depths
+     * @param list<int>                  $excludedGroups shown as not available and removed by every save
      */
     public function __construct(
         public string $key,
@@ -43,6 +47,7 @@ final readonly class PermissionSection
         public string $description = '',
         array $depths = [],
         public ?PermissionScope $scope = null,
+        array $excludedGroups = [],
     ) {
         if (!preg_match('/^[a-z][a-z0-9_]{0,31}\z/', $key)) {
             throw new \InvalidArgumentException('Section key must be 1-32 characters of a-z, 0-9 and _, starting with a letter.');
@@ -53,6 +58,7 @@ final readonly class PermissionSection
         $this->capabilities = array_values($capabilities);
         $this->items = $items;
         $this->depths = array_map('intval', $depths);
+        $this->excludedGroups = array_values(array_map('intval', $excludedGroups));
     }
 
     /**

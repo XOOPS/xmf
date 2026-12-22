@@ -36,6 +36,7 @@ final class PermissionWorkbenchRenderer
         'save'          => 'Save all changes',
         'leave'         => 'You have unsaved permission changes.',
         'locked'        => 'Always granted',
+        'excluded'      => 'Not available for this group',
         'no_items'      => 'Nothing to set here yet.',
         'own'           => 'Own rights',
         'own_hint'      => 'Off: uses the rights of its parent or the defaults (shown greyed).',
@@ -165,7 +166,7 @@ final class PermissionWorkbenchRenderer
             }
             $html .= '</div>';
         }
-        $editable = array_keys(array_diff_key($groups, $locked));
+        $editable = array_values(array_diff(array_keys(array_diff_key($groups, $locked)), $section->excludedGroups));
         $options = static function (int $selected) use ($editable, $groups): string {
             $html = '';
             foreach ($editable as $groupId) {
@@ -227,9 +228,11 @@ final class PermissionWorkbenchRenderer
             . $this->escape($this->labels['item']) . '</th>';
         foreach ($groups as $groupId => $name) {
             $isLocked = isset($locked[$groupId]);
-            $html .= '<th scope="col" class="xmfwb-head' . ($isLocked ? ' is-locked' : '') . '">'
+            $isExcluded = !$isLocked && in_array($groupId, $section->excludedGroups, true);
+            $html .= '<th scope="col" class="xmfwb-head' . ($isLocked || $isExcluded ? ' is-locked' : '') . '">'
                 . '<label><input type="checkbox" data-toggle-group="' . $groupId . '"'
-                . ($isLocked ? ' checked disabled title="' . $this->escape($this->labels['locked']) . '"' : '') . '>'
+                . ($isLocked ? ' checked disabled title="' . $this->escape($this->labels['locked']) . '"' : '')
+                . ($isExcluded ? ' disabled title="' . $this->escape($this->labels['excluded']) . '"' : '') . '>'
                 . '<span>' . $this->escape($name) . '</span></label></th>';
         }
         $html .= '</tr></thead><tbody>';
@@ -260,6 +263,11 @@ final class PermissionWorkbenchRenderer
                 if (isset($locked[$groupId])) {
                     $html .= '<td class="xmfwb-cell is-locked" data-g="' . $groupId . '" data-i="' . $rowAttr . '">'
                         . '<input type="checkbox" checked disabled aria-label="' . $title . '"></td>';
+                    continue;
+                }
+                if (in_array($groupId, $section->excludedGroups, true)) {
+                    $html .= '<td class="xmfwb-cell is-locked" data-g="' . $groupId . '" data-i="' . $rowAttr . '">'
+                        . '<input type="checkbox" disabled aria-label="' . $title . '" title="' . $this->escape($this->labels['excluded']) . '"></td>';
                     continue;
                 }
                 $html .= '<td class="xmfwb-cell" data-g="' . $groupId . '" data-i="' . $rowAttr . '">'

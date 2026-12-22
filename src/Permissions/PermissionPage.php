@@ -25,6 +25,7 @@ final class PermissionPage
     private const DEFAULT_LABELS = [
         'saved'      => '%d permission changes saved.',
         'failed'     => 'The permissions could not be saved.',
+        'incomplete' => 'Nothing was saved: the form has more fields than the server accepts (max_input_vars).',
         'users'      => 'Individual user permissions',
         'users_desc' => 'Enter a UID or username on a blank row. Grant adds a permission beyond the user\'s groups; Deny removes it even when a group grants it.',
         'users_item' => 'Users of',
@@ -89,6 +90,11 @@ final class PermissionPage
         $url = $this->url();
         if (!$GLOBALS['xoopsSecurity']->check()) {
             redirect_header($url, 3, implode('<br>', $GLOBALS['xoopsSecurity']->getErrors()));
+        }
+
+        // PHP drops fields above max_input_vars. Missing ticks would remove rights, so save nothing.
+        if (!\Xmf\Request::hasVar(PermissionWorkbench::FIELD_END, 'POST')) {
+            redirect_header($url, 4, $this->labels['incomplete']);
         }
 
         $submission = PermissionWorkbench::postedSubmission() + PermissionMatrixService::postedSubmission();
@@ -156,7 +162,7 @@ final class PermissionPage
                 $inheriting,
                 $this->renderUsers($renderer, $inheriting),
             )
-            . '</form>';
+            . '<input type="hidden" name="' . PermissionWorkbench::FIELD_END . '" value="1"></form>';
     }
 
     /** @param array<string, array<int, int>> $inheriting */

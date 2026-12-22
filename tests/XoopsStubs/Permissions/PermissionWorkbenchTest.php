@@ -137,6 +137,47 @@ final class PermissionWorkbenchTest extends TestCase
         self::assertSame([], $this->gateway->groupIds('unknown', 10, 7));
     }
 
+    public function testAnExcludedGroupIsNeverGrantedAndLosesAnOldRight(): void
+    {
+        $sections = [new PermissionSection(
+            'tools',
+            'Tools',
+            [new CapabilityDefinition('tool_edit', 'Edit')],
+            [1 => 'Editor', 2 => 'Export'],
+            excludedGroups: [3],
+        )];
+        $this->gateway->grant(7, 'tool_edit', 1, 1, 3);
+
+        $html = (new PermissionWorkbenchRenderer())->render($sections, $this->workbench->state(7, $sections), $this->workbench->groups(), [1]);
+        self::assertStringNotContainsString('name="xmf_perm[tools][tool_edit][1][3]"', $html);
+        self::assertStringContainsString('name="xmf_perm[tools][tool_edit][1][2]"', $html);
+        self::assertStringNotContainsString('<option value="3"', $html);
+
+        $changed = $this->workbench->save(7, $sections, [
+            PermissionWorkbench::FIELD => ['tools' => ['tool_edit' => [1 => [3 => '1'], 2 => [2 => '1', 3 => '1']]]],
+            PermissionWorkbench::FIELD_CELLS => ['tools' => 'tool_edit|1,tool_edit|2'],
+        ]);
+
+        self::assertSame(2, $changed);
+        self::assertSame([1 => [1], 2 => [1, 2]], array_map(
+            static function (array $ids): array {
+                sort($ids);
+
+                return $ids;
+            },
+            $this->gateway->rightsByItem('tool_edit', 7),
+        ));
+    }
+
+    public function testUnpacksTheTicksOfTheScript(): void
+    {
+        self::assertSame(
+            ['categories' => ['category_read' => [10 => [2 => '1', 3 => '1']]], 'global' => ['global' => [1 => [2 => '1']]]],
+            PermissionWorkbench::unpack('categories|category_read|10|2,categories|category_read|10|3,global|global|1|2,broken|x'),
+        );
+        self::assertSame([], PermissionWorkbench::unpack(''));
+    }
+
     public function testInvalidModuleIsRefused(): void
     {
         self::assertFalse($this->workbench->save(0, $this->sections, $this->post([])));

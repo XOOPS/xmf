@@ -15,6 +15,11 @@ namespace Xmf\Permissions;
  * granted everywhere (they pass every check), so a cell differing only by
  * them is left alone.
  *
+ * In a browser with scripts the ticks arrive as one field (FIELD_PACKED),
+ * because PHP drops all fields above max_input_vars. Without scripts they
+ * arrive one by one; FIELD_END is the last field of the form, so a page can
+ * refuse a request that was cut off (see PermissionPage).
+ *
  * Sections with a PermissionScope also post FIELD_OWN[section][item] (0/1):
  * switching it on copies the inherited rights to the item, off drops them.
  * Cells of an item that inherits are never written.
@@ -24,6 +29,8 @@ final class PermissionWorkbench
     public const FIELD = 'xmf_perm';
     public const FIELD_CELLS = 'xmf_perm_cells';
     public const FIELD_OWN = 'xmf_perm_own';
+    public const FIELD_PACKED = 'xmf_perm_packed';
+    public const FIELD_END = 'xmf_perm_end';
 
     /** @var list<int> */
     private readonly array $adminGroupIds;
@@ -166,7 +173,10 @@ final class PermissionWorkbench
                 $desired = $this->adminGroupIds;
                 $ticked = $posted[$section->key][$capability][$itemId] ?? [];
                 foreach (is_array($ticked) ? $ticked : [] as $groupId => $value) {
-                    if (isset($knownGroups[(int) $groupId]) && (string) $value !== '') {
+                    if (
+                        isset($knownGroups[(int) $groupId]) && (string) $value !== ''
+                        && !in_array((int) $groupId, $section->excludedGroups, true)
+                    ) {
                         $desired[] = (int) $groupId;
                     }
                 }
@@ -192,10 +202,30 @@ final class PermissionWorkbench
     public static function postedSubmission(): array
     {
         return [
-            self::FIELD => (array) \Xmf\Request::getArray(self::FIELD, [], 'POST'),
+            self::FIELD => \Xmf\Request::hasVar(self::FIELD_PACKED, 'POST')
+                ? self::unpack(\Xmf\Request::getString(self::FIELD_PACKED, '', 'POST'))
+                : (array) \Xmf\Request::getArray(self::FIELD, [], 'POST'),
             self::FIELD_CELLS => (array) \Xmf\Request::getArray(self::FIELD_CELLS, [], 'POST'),
             self::FIELD_OWN => (array) \Xmf\Request::getArray(self::FIELD_OWN, [], 'POST'),
         ];
+    }
+
+    /**
+     * Ticks sent as one field: "section|capability|item|group", separated by commas.
+     *
+     * @return array<string, array<string, array<int, array<int, string>>>>
+     */
+    public static function unpack(string $packed): array
+    {
+        $ticked = [];
+        foreach (explode(',', $packed) as $tick) {
+            $parts = explode('|', $tick);
+            if (count($parts) === 4) {
+                $ticked[$parts[0]][$parts[1]][(int) $parts[2]][(int) $parts[3]] = '1';
+            }
+        }
+
+        return $ticked;
     }
 
     /**

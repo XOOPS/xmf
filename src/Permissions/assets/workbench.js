@@ -289,6 +289,23 @@
         // ---------- leaving with unsaved changes ----------
         if (form) {
             form.addEventListener('submit', () => { submitting = true; });
+            // One field for all ticks: PHP drops fields above max_input_vars.
+            form.addEventListener('formdata', (event) => {
+                const data = event.formData;
+                const packed = [];
+                new Set(data.keys()).forEach((name) => {
+                    const m = /^xmf_perm\[([^\]]+)\]\[([^\]]+)\]\[(\d+)\]\[(\d+)\]$/.exec(name);
+                    if (m) {
+                        packed.push(m.slice(1).join('|'));
+                        data.delete(name);
+                    }
+                });
+                data.set('xmf_perm_packed', packed.join(','));
+                if (data.has('xmf_perm_end')) {
+                    data.delete('xmf_perm_end');
+                    data.append('xmf_perm_end', '1');
+                }
+            });
         }
         window.addEventListener('beforeunload', (event) => {
             if (!submitting && dirtyTotal() > 0) {
