@@ -111,25 +111,23 @@ final class CachedCatalogLoader implements CatalogLoaderInterface
     /**
      * Build a fresh cache-decorated {@see Translation} instance for
      * $context, wiring its OWN {@see CatalogResolver} assembly (the plain
-     * {@see TranslationFactory} is never modified). The salt folds in the
-     * core version, the active locale, and the pack-declared manifest
-     * version so a core/pack upgrade invalidates every stamp without
-     * needing a purge.
+     * {@see TranslationFactory} is never modified). The stamp folds in the
+     * core version and the manifest version of the loaded locale, so a
+     * core/pack upgrade invalidates it without needing a purge.
      */
     public static function decorate(Translation $translation, LocaleContext $context, bool $debug): Translation
     {
         $coreRoot    = TranslationFactory::coreRoot();
         $modulesRoot = TranslationFactory::modulesRoot();
 
-        $salt = implode('|', [
-            defined('XOOPS_VERSION') ? (string) XOOPS_VERSION : '',
-            $context->tag,
-            self::packVersion($coreRoot, $modulesRoot, $context),
-        ]);
+        $salt = defined('XOOPS_VERSION') ? (string) XOOPS_VERSION : '';
 
-        $moduleVersion = static function (string $dirname): string {
+        // Stamped per loaded locale, not per page locale: pages in different languages
+        // share the fallback catalogs and must not replace each other's entry.
+        $manifests     = new ManifestReader($coreRoot, $modulesRoot);
+        $moduleVersion = static function (string $dirname, string $locale) use ($manifests): string {
             if ('' === $dirname) {
-                return '';
+                return self::packVersion($manifests, $locale);
             }
             try {
                 $module = class_exists(\XoopsModule::class) ? \XoopsModule::getByDirname($dirname) : null; // NOSONAR the core method returns the module
@@ -155,17 +153,16 @@ final class CachedCatalogLoader implements CatalogLoaderInterface
             new FallbackPolicy('en_US'),
             new DbOverrideProvider($database, $context->tag),
             new LegacyLanguageLoader(),
-            new ManifestReader($coreRoot, $modulesRoot)
+            $manifests
         );
 
         return new Translation($resolver, $context, $debug);
     }
 
-    private static function packVersion(string $coreRoot, string $modulesRoot, LocaleContext $context): string
+    private static function packVersion(ManifestReader $manifests, string $locale): string
     {
         try {
-            $manifest = (new ManifestReader($coreRoot, $modulesRoot))->manifest('', $context->tag);
-            $version  = $manifest['version'] ?? '';
+            $version = $manifests->manifest('', $locale)['version'] ?? '';
 
             return is_string($version) ? $version : '';
         } catch (\Throwable) {
@@ -181,7 +178,7 @@ final class CachedCatalogLoader implements CatalogLoaderInterface
         }
 
         $parts   = [$this->salt];
-        $parts[] = (null !== $this->moduleVersion) ? ($this->moduleVersion)($dirname) : '';
+        $parts[] = (null !== $this->moduleVersion) ? ($this->moduleVersion)($dirname, $locale) : '';
 
         foreach ($this->inner->sources($dirname, $domain, $locale) as $path) {
             $mtime   = @filemtime($path);

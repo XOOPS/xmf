@@ -90,7 +90,8 @@ final class PermissionWorkbenchRenderer
         }
         $html .= $appendix;
 
-        $html .= '<div class="xmfwb-savebar" hidden>'
+        // Visible until the script takes over, so the page can be saved without it.
+        $html .= '<div class="xmfwb-savebar">'
             . '<span class="xmfwb-savebar__count" data-xmfwb="changes"></span>'
             . '<button type="button" class="xmfwb-btn" data-xmfwb="discard">' . $l('discard') . '</button>'
             . '<button type="submit" class="xmfwb-btn xmfwb-btn--primary">' . $l('save') . '</button>'

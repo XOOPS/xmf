@@ -7,6 +7,7 @@ namespace Xmf\Test;
 use PHPUnit\Framework\TestCase;
 use Xmf\ImportExport\CsvFormat;
 use Xmf\ImportExport\FieldMap;
+use Xmf\ImportExport\JsonFormat;
 use Xmf\Pagination\PaginatedResult;
 use Xmf\Permissions\CapabilityAssignmentStore;
 use Xmf\Permissions\PermissionDecision;
@@ -14,6 +15,8 @@ use Xmf\Permissions\PermissionMatrixSubmissionNormalizer;
 use Xmf\Permissions\PermissionReadException;
 use Xmf\Permissions\PermissionScopeStore;
 use Xmf\Presentation\Formatter\DateFormatter;
+use Xmf\Versioning\VersionAwareInterface;
+use Xmf\Versioning\VersionableTrait;
 
 final class ReviewFixesTest extends TestCase
 {
@@ -59,6 +62,35 @@ final class ReviewFixesTest extends TestCase
     public function testCsvHeadersAreNeutralizedToo(): void
     {
         self::assertSame("'=1+1\nplain\n", (new CsvFormat())->write([['=1+1' => 'plain']]));
+    }
+
+    public function testEmptyJsonObjectsAreRowsAndListsAreNot(): void
+    {
+        self::assertSame([[], ['value']], iterator_to_array((new JsonFormat())->read('[{}, {"0": "value"}]'), false));
+
+        $this->expectException(\InvalidArgumentException::class);
+        iterator_to_array((new JsonFormat())->read('[[]]'));
+    }
+
+    public function testTheKeyFieldOfAVersionedObjectCanBeNamed(): void
+    {
+        $object = new class () extends \XoopsObject implements VersionAwareInterface {
+            use VersionableTrait;
+
+            public function __construct()
+            {
+                $this->initVar('category_id', XOBJ_DTYPE_INT, 3);
+                $this->initVar('item_id', XOBJ_DTYPE_INT, 8);
+                $this->initVersionFields();
+            }
+
+            protected function getEntityIdField(): string
+            {
+                return 'item_id';
+            }
+        };
+
+        self::assertSame(8, $object->getEntityId());
     }
 
     public function testAHugePageNumberDoesNotOverflow(): void

@@ -68,22 +68,33 @@ trait VersionableTrait
         return static::class;
     }
 
-    public function getEntityId(): int
+    /**
+     * The field with the primary key. By default the first integer field:
+     * override it when another integer field comes first, or records that share
+     * its value would share one history.
+     */
+    protected function getEntityIdField(): ?string
     {
-        /** @var array<string, mixed> $vars */
+        /** @var array<string, array{data_type?: int}> $vars */
         $vars = $this->vars;
         foreach ($vars as $key => $meta) {
-            /** @var array{data_type?: int} $meta */
-            if (
-                isset($meta['data_type']) && $meta['data_type'] === XOBJ_DTYPE_INT
-                && !in_array($key, self::VERSION_FIELDS, true)
-            ) {
-                /** @var int|numeric-string|null $value */
-                $value = $this->getVar($key, 'n');
-
-                return (int) $value;
+            if (($meta['data_type'] ?? null) === XOBJ_DTYPE_INT && !in_array($key, self::VERSION_FIELDS, true)) {
+                return $key;
             }
         }
-        return 0;
+
+        return null;
+    }
+
+    public function getEntityId(): int
+    {
+        $field = $this->getEntityIdField();
+        if (null === $field) {
+            return 0;
+        }
+        /** @var int|numeric-string|null $value */
+        $value = $this->getVar($field, 'n');
+
+        return (int) $value;
     }
 }

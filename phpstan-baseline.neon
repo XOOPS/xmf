@@ -583,7 +583,7 @@ parameters:
 			path: src/I18n/Catalog/OverrideProviderInterface.php
 
 		-
-			message: '#^Method Xmf\\I18n\\Loader\\ManifestReader\:\:manifest\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
+			message: '#^Method Xmf\\I18n\\Loader\\ManifestReader\:\:read\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
 			identifier: return.type
 			count: 1
 			path: src/I18n/Loader/ManifestReader.php

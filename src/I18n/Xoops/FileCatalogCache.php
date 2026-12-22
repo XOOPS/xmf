@@ -45,6 +45,12 @@ use Xmf\I18n\Security\PathGuard;
  */
 final class FileCatalogCache implements CatalogCacheInterface
 {
+    /**
+     * Every catalog is stored under its own locale, so the fallback languages of a
+     * page are cached too.
+     *
+     * @param string $locale the locale that clear() empties
+     */
     public function __construct(
         private readonly string $locale,
         private readonly ?string $baseDir = null,
@@ -69,11 +75,8 @@ final class FileCatalogCache implements CatalogCacheInterface
     {
         try {
             [$dirname, $domain, $locale, $expectedStamp] = $this->parseKey($key);
-            if ($locale !== $this->locale) {
-                return null;
-            }
 
-            $file = $this->filePathFor($dirname, $domain);
+            $file = $this->filePathFor($locale, $dirname, $domain);
             if (null === $file || !is_file($file)) {
                 return null;
             }
@@ -99,11 +102,8 @@ final class FileCatalogCache implements CatalogCacheInterface
     {
         try {
             [$dirname, $domain, $locale, $stamp] = $this->parseKey($key);
-            if ($locale !== $this->locale) {
-                return;
-            }
 
-            $file = $this->filePathFor($dirname, $domain);
+            $file = $this->filePathFor($locale, $dirname, $domain);
             if (null === $file) {
                 return;
             }
@@ -197,10 +197,10 @@ final class FileCatalogCache implements CatalogCacheInterface
         return $parts;
     }
 
-    private function filePathFor(string $dirname, string $domain): ?string
+    private function filePathFor(string $locale, string $dirname, string $domain): ?string
     {
         try {
-            $safeLocale     = PathGuard::locale($this->locale);
+            $safeLocale     = PathGuard::locale($locale);
             $safeDomain     = PathGuard::domain($domain);
             $dirComponent   = ('' === $dirname) ? 'core' : PathGuard::dirname($dirname);
 

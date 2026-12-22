@@ -32,6 +32,11 @@ use Xmf\I18n\Security\PathGuard;
  */
 final class ManifestReader
 {
+    private const MAX_BYTES = 262144;
+
+    /** @var array<string,array<string,mixed>> read once per reader, also when there is none */
+    private array $manifests = [];
+
     public function __construct(
         private readonly string $coreRoot,
         private readonly string $modulesRoot,
@@ -65,8 +70,14 @@ final class ManifestReader
     /** @return array<string,mixed> */
     public function manifest(string $dirname, string $locale): array
     {
+        return $this->manifests[$dirname . '|' . $locale] ??= $this->read($dirname, $locale);
+    }
+
+    /** @return array<string,mixed> */
+    private function read(string $dirname, string $locale): array
+    {
         $path = $this->candidatePath($dirname, $locale);
-        if (null === $path || !is_file($path)) {
+        if (null === $path || !is_file($path) || (int) @filesize($path) > self::MAX_BYTES) {
             return [];
         }
 

@@ -20,6 +20,7 @@ use Xmf\I18n\Catalog\Resolution;
 use Xmf\I18n\Catalog\ResolutionSource;
 use Xmf\I18n\Format\Interpolator;
 use Xmf\I18n\Format\PluralForms;
+use Xmf\I18n\Locale\LocaleTag;
 
 /**
  * Frozen translation facade (static, process-wide) plus a scoped instance
@@ -90,8 +91,7 @@ final class Translation
      * Total function: returns $key unchanged when uninitialised or on any failure.
      *
      * @param array<string,mixed> $params
-     * @param string|null         $locale another locale tag for this call only; texts that the site
-     *                                    has overridden are used for the active locale only
+     * @param string|null         $locale another locale tag for this call only
      */
     public static function translate(
         string $dirname,
@@ -120,7 +120,9 @@ final class Translation
     /** Scoped clone bound to a different locale tag; does NOT touch the static instance. */
     public function withLocale(string $tag): self
     {
-        return new self($this->resolver, $this->context->withTag($tag), $this->debug);
+        $context = $this->context->withTag($tag);
+
+        return new self($this->resolver->withLocale($context->tag), $context, $this->debug);
     }
 
     public function context(): LocaleContext
@@ -169,7 +171,9 @@ final class Translation
         $value = $resolution->value ?? '';
 
         if (PluralForms::isPlural($value) && null !== $count) {
-            $selected = PluralForms::select($value, $this->context->tag, $count);
+            // The text may come from a fallback language: its plural rules apply.
+            $textLocale = LocaleTag::normalize($resolution->locale) ?? $this->context->tag;
+            $selected   = PluralForms::select($value, $textLocale, $count);
         } elseif (is_array($value)) {
             $selected = $value['other'] ?? array_values($value)[0] ?? '';
         } else {

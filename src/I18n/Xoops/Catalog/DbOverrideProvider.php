@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 namespace Xmf\I18n\Xoops\Catalog;
 
-use Xmf\I18n\Catalog\OverrideProviderInterface;
+use Xmf\I18n\Catalog\ScopedOverrideProviderInterface;
 use Xmf\I18n\Security\PathException;
 use Xmf\I18n\Security\PathGuard;
 
@@ -54,12 +54,15 @@ use Xmf\I18n\Security\PathGuard;
  * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
  * @link      https://xoops.org
  */
-final class DbOverrideProvider implements OverrideProviderInterface
+final class DbOverrideProvider implements ScopedOverrideProviderInterface
 {
     public const TABLE = 'i18n_overrides';
 
     /** @var array<string,string>|null null = not yet populated this instance */
     private ?array $map = null;
+
+    /** @var array<string,self> providers of other locales */
+    private array $others = [];
 
     public function __construct(
         private readonly ?\XoopsMySQLDatabase $db = null,
@@ -76,6 +79,13 @@ final class DbOverrideProvider implements OverrideProviderInterface
         $root = defined('XOOPS_VAR_PATH') ? rtrim((string) constant('XOOPS_VAR_PATH'), '/\\') : '';
 
         return '' === $root ? null : $root . '/caches/i18n';
+    }
+
+    public function withLocale(string $locale): self
+    {
+        return $locale === $this->locale
+            ? $this
+            : $this->others[$locale] ??= new self($this->db, $locale, $this->cacheDir);
     }
 
     public function lookup(string $dirname, string $domain, string $key, string $locale): string|array|null

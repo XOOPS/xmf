@@ -257,7 +257,7 @@ final class VersionManagerTest extends TestCase
                 return 'n' !== $format && is_string($value) ? htmlspecialchars($value) : $value;
             }
         };
-        $article->setVar('title', 'Salt & "Pepper" <b>łódź</b> \u{1F600}');
+        $article->setVar('title', 'Salt & "Pepper" <b>łódź</b> 😀');
         $article->setVar('articleid', 7);
 
         $snapshot = $this->vm->createVersion($article);
@@ -266,7 +266,7 @@ final class VersionManagerTest extends TestCase
         self::assertNotNull($stored);
         $this->vm->restore($stored, $article);
 
-        self::assertSame('Salt & "Pepper" <b>łódź</b> \u{1F600}', $article->getVar('title', 'n'));
+        self::assertSame('Salt & "Pepper" <b>łódź</b> 😀', $article->getVar('title', 'n'));
     }
 
     public function testRestoreRefusesAVersionOfAnotherEntity(): void

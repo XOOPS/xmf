@@ -114,6 +114,23 @@ final class CatalogResolver
         return new Resolution($key, null, ResolutionSource::Missing, '', $trace);
     }
 
+    /** The same resolver with the site overrides of another locale. */
+    public function withLocale(string $tag): self
+    {
+        if (!$this->overrides instanceof ScopedOverrideProviderInterface) {
+            return $this;
+        }
+
+        return new self(
+            $this->loader,
+            $this->policy,
+            $this->overrides->withLocale($tag),
+            $this->legacy,
+            $this->manifests,
+            $this->cache,
+        );
+    }
+
     public function clearCache(): void
     {
         $this->cache?->clear();

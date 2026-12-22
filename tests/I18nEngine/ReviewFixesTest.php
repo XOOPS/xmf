@@ -6,13 +6,20 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Xmf\I18n\Catalog\CatalogResolver;
+use Xmf\I18n\Catalog\FallbackPolicy;
+use Xmf\I18n\Catalog\OverrideProviderInterface;
+use Xmf\I18n\Catalog\ScopedOverrideProviderInterface;
+use Xmf\I18n\Loader\CatalogLoaderInterface;
 use Xmf\I18n\Locale\LegacyCodes;
 use Xmf\I18n\Locale\LocaleTag;
 use Xmf\I18n\Locale\PluralRules;
+use Xmf\I18n\LocaleContext;
 use Xmf\I18n\Parser\ArrayCatalogParser;
 use Xmf\I18n\Parser\CatalogShape;
 use Xmf\I18n\Parser\ParseException;
 use Xmf\I18n\Parser\PhpLiteral;
+use Xmf\I18n\Translation;
 use Xmf\I18n\Writer\JsonManifestWriter;
 
 #[CoversNothing]
@@ -96,5 +103,52 @@ final class ReviewFixesTest extends TestCase
 
         $this->expectException(\JsonException::class);
         (new JsonManifestWriter())->render(['_A' => "\xE9"]);
+    }
+
+    #[Test]
+    public function fallbackTextFollowsThePluralRulesOfItsOwnLanguage(): void
+    {
+        $loader = new class () implements CatalogLoaderInterface {
+            public function load(string $dirname, string $domain, string $locale): ?array
+            {
+                return 'en_US' === $locale ? ['_N' => ['one' => '{count} item', 'other' => '{count} items']] : null;
+            }
+
+            public function has(string $dirname, string $domain, string $locale): bool
+            {
+                return null !== $this->load($dirname, $domain, $locale);
+            }
+
+            public function sources(string $dirname, string $domain, string $locale): array
+            {
+                return [];
+            }
+        };
+        $overrides = new class ('en_US') implements ScopedOverrideProviderInterface {
+            public function __construct(private string $locale)
+            {
+            }
+
+            public function withLocale(string $locale): OverrideProviderInterface
+            {
+                return new self($locale);
+            }
+
+            public function lookup(string $dirname, string $domain, string $key, string $locale): ?string
+            {
+                return '_O' === $key && 'fr' === $this->locale && 'fr' === $locale ? 'site text' : null;
+            }
+
+            public function isEmpty(): bool
+            {
+                return 'fr' !== $this->locale;
+            }
+        };
+        $translation = new Translation(new CatalogResolver($loader, new FallbackPolicy('en_US'), $overrides), LocaleContext::of('en_US'));
+        $french      = $translation->withLocale('fr');
+
+        self::assertSame('0 items', $french->transFor('news', '_N', [], 'main', 0));
+        self::assertSame('site text', $french->transFor('news', '_O'));
+        self::assertSame('_O', $translation->transFor('news', '_O'));
     }
 }
