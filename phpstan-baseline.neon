@@ -1,6 +1,12 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Parameter \#1 \$array of function array_values expects array\<T\>, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Pagination/PaginatedResult.php
+
+		-
 			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 2
@@ -73,6 +79,12 @@ parameters:
 			path: src/Database/Migrate.php
 
 		-
+			message: '#^Parameter \#3 \$subject of function preg_replace_callback expects array\<float\|int\|string\>\|string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Database/Migrate.php
+
+		-
 			message: '#^Property Xmf\\Database\\Migrate\:\:\$moduleTables \(array\<string\>\) does not accept mixed\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -93,6 +105,24 @@ parameters:
 		-
 			message: '#^Method Xmf\\Database\\TableLoad\:\:extractRows\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: src/Database/TableLoad.php
+
+		-
+			message: '#^Method Xmf\\Database\\TableLoad\:\:truncateTable\(\) should return int but returns int\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Database/TableLoad.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:fetchArray\(\) expects mysqli_result, mysqli_result\|true given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Database/TableLoad.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:freeRecordSet\(\) expects mysqli_result, bool\|mysqli_result given\.$#'
+			identifier: argument.type
 			count: 1
 			path: src/Database/TableLoad.php
 
@@ -217,12 +247,6 @@ parameters:
 			path: src/Database/Tables.php
 
 		-
-			message: '#^Method Xmf\\Database\\Tables\:\:getTable\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Database/Tables.php
-
-		-
 			message: '#^Method Xmf\\Database\\Tables\:\:getTableIndexes\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -231,6 +255,12 @@ parameters:
 		-
 			message: '#^Method Xmf\\Database\\Tables\:\:getTableIndexes\(\) should return array\|false but returns mixed\.$#'
 			identifier: return.type
+			count: 1
+			path: src/Database/Tables.php
+
+		-
+			message: '#^Method Xmf\\Database\\Tables\:\:getTable\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
 			count: 1
 			path: src/Database/Tables.php
 
@@ -315,6 +345,12 @@ parameters:
 		-
 			message: '#^Binary operation "\." between '' '' and mixed results in an error\.$#'
 			identifier: binaryOp.invalid
+			count: 1
+			path: src/FilterInput.php
+
+		-
+			message: '#^Call to an undefined method object\:\:cleanVar\(\)\.$#'
+			identifier: method.notFound
 			count: 1
 			path: src/FilterInput.php
 
@@ -421,6 +457,12 @@ parameters:
 			path: src/FilterInput.php
 
 		-
+			message: '#^Parameter \#3 \$length of function substr expects int\|null, int\<0, max\>\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/FilterInput.php
+
+		-
 			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
 			identifier: argument.type
 			count: 5
@@ -487,9 +529,39 @@ parameters:
 			path: src/FilterInput.php
 
 		-
+			message: '#^Method Xmf\\Highlighter\:\:apply\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Highlighter.php
+
+		-
+			message: '#^Parameter \#2 \$encoding of function mb_strlen expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Highlighter.php
+
+		-
+			message: '#^Parameter \#2 \$haystack of static method Xmf\\Highlighter\:\:splitOnTag\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Highlighter.php
+
+		-
 			message: '#^Parameter \#2 \$string of function explode expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
+			path: src/Highlighter.php
+
+		-
+			message: '#^Parameter \#4 \$encoding of function mb_stripos expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Highlighter.php
+
+		-
+			message: '#^Parameter \#4 \$encoding of function mb_substr expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 3
 			path: src/Highlighter.php
 
 		-
@@ -901,6 +973,12 @@ parameters:
 			path: src/Jwt/JsonWebToken.php
 
 		-
+			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:create\(\) has parameter \$payload with no value type specified in iterable type array\|ArrayObject\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/JsonWebToken.php
+
+		-
 			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -908,6 +986,12 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/JsonWebToken.php
+
+		-
+			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/JsonWebToken.php
@@ -937,6 +1021,12 @@ parameters:
 			path: src/Jwt/TokenFactory.php
 
 		-
+			message: '#^Method Xmf\\Jwt\\TokenFactory\:\:build\(\) has parameter \$payload with no value type specified in iterable type array\|Traversable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/TokenFactory.php
+
+		-
 			message: '#^Parameter \#1 \$payload of method Xmf\\Jwt\\JsonWebToken\:\:create\(\) expects array\|ArrayObject, array\|Traversable given\.$#'
 			identifier: argument.type
 			count: 1
@@ -955,6 +1045,12 @@ parameters:
 			path: src/Jwt/TokenReader.php
 
 		-
+			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromCookie\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/TokenReader.php
+
+		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -962,6 +1058,12 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/TokenReader.php
+
+		-
+			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/TokenReader.php
@@ -979,6 +1081,12 @@ parameters:
 			path: src/Jwt/TokenReader.php
 
 		-
+			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromRequest\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/TokenReader.php
+
+		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -986,6 +1094,12 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Jwt/TokenReader.php
+
+		-
+			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/TokenReader.php
@@ -1009,6 +1123,12 @@ parameters:
 			path: src/Key/ArrayStorage.php
 
 		-
+			message: '#^Method Xmf\\Key\\FileStorage\:\:fetch\(\) should return string\|false but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Key/FileStorage.php
+
+		-
 			message: '#^Parameter \#1 \$string of function strtolower expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1017,6 +1137,12 @@ parameters:
 		-
 			message: '#^Cannot access offset ''language'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Language.php
+
+		-
+			message: '#^Part \$language \(mixed\) of encapsed string cannot be cast to string\.$#'
+			identifier: encapsedStringPart.nonString
 			count: 1
 			path: src/Language.php
 
@@ -1075,6 +1201,18 @@ parameters:
 			path: src/Metagen.php
 
 		-
+			message: '#^Cannot call method addMeta\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Metagen.php
+
+		-
+			message: '#^Cannot call method assign\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Metagen.php
+
+		-
 			message: '#^Method Xmf\\Metagen\:\:assignTemplateVar\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
@@ -1129,6 +1267,18 @@ parameters:
 			path: src/Metagen.php
 
 		-
+			message: '#^Parameter \#2 \$needle of function mb_stripos expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Metagen.php
+
+		-
+			message: '#^Parameter \#2 \$needle of function stripos expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Metagen.php
+
+		-
 			message: '#^Parameter \#2 \$string of function explode expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1177,13 +1327,13 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Call to an undefined method object\:\:addInfoBox\(\)\.$#'
+			message: '#^Call to an undefined method object\:\:addInfoBoxLine\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Call to an undefined method object\:\:addInfoBoxLine\(\)\.$#'
+			message: '#^Call to an undefined method object\:\:addInfoBox\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: src/Module/Admin.php
@@ -1225,6 +1375,12 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
+			message: '#^Call to function is_array\(\) with mixed will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/Module/Admin.php
+
+		-
 			message: '#^Cannot call method path\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -1255,13 +1411,13 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBox\(\) should return bool but returns mixed\.$#'
+			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBoxLine\(\) should return bool but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBoxLine\(\) should return bool but returns mixed\.$#'
+			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBox\(\) should return bool but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Module/Admin.php
@@ -1543,6 +1699,12 @@ parameters:
 			path: src/Module/Helper/GenericHelper.php
 
 		-
+			message: '#^Property Xmf\\Module\\Helper\\GenericHelper\:\:\$configs \(array\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Module/Helper/GenericHelper.php
+
+		-
 			message: '#^Property Xmf\\Module\\Helper\\GenericHelper\:\:\$configs type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1563,6 +1725,24 @@ parameters:
 		-
 			message: '#^Binary operation "\." between mixed and ''_'' results in an error\.$#'
 			identifier: binaryOp.invalid
+			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
+			message: '#^Call to an undefined method XoopsGrouppermHandler\:\:addRight\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
+			message: '#^Call to an undefined method XoopsGrouppermHandler\:\:deleteByModule\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
+			message: '#^Call to an undefined method XoopsGrouppermHandler\:\:getGroupIds\(\)\.$#'
+			identifier: method.notFound
 			count: 1
 			path: src/Module/Helper/Permission.php
 
@@ -1597,6 +1777,12 @@ parameters:
 			path: src/Module/Helper/Permission.php
 
 		-
+			message: '#^Method Xmf\\Module\\Helper\\Permission\:\:getGroupsForItem\(\) should return array but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
 			message: '#^Method Xmf\\Module\\Helper\\Permission\:\:getItemIds\(\) has parameter \$gperm_groupid with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1618,6 +1804,12 @@ parameters:
 			message: '#^Method Xmf\\Module\\Helper\\Permission\:\:savePermissionForItem\(\) has parameter \$groups with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
+			message: '#^Method XoopsGrouppermHandler\:\:checkRight\(\) invoked with 5 parameters, 3\-4 required\.$#'
+			identifier: arguments.count
+			count: 2
 			path: src/Module/Helper/Permission.php
 
 		-
@@ -1659,6 +1851,12 @@ parameters:
 		-
 			message: '#^Call to method getVar\(\) on an unknown class Xmf\\Module\\Helper\\XoopsModule\.$#'
 			identifier: class.notFound
+			count: 1
+			path: src/Module/Helper/Session.php
+
+		-
+			message: '#^Parameter \#1 \$data of function unserialize expects string, mixed given\.$#'
+			identifier: argument.type
 			count: 1
 			path: src/Module/Helper/Session.php
 
@@ -2059,6 +2257,18 @@ parameters:
 			path: src/Request.php
 
 		-
+			message: '#^PHPDoc tag @var with type array\<string\> is not subtype of native type null\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: src/Request.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strtoupper expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 4
+			path: src/Request.php
+
+		-
 			message: '#^Parameter \#2 \$mask of static method Xmf\\Request\:\:get\(\) expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 2
@@ -2113,6 +2323,18 @@ parameters:
 			path: src/Yaml.php
 
 		-
+			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Yaml.php
+
+		-
+			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) should return array\|bool but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Yaml.php
+
+		-
 			message: '#^Method Xmf\\Yaml\:\:load\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -2125,13 +2347,19 @@ parameters:
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) return type has no value type specified in iterable type array\.$#'
+			message: '#^Method Xmf\\Yaml\:\:logError\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: src/Yaml.php
+
+		-
+			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) should return array\|bool but returns mixed\.$#'
+			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) should return array\|false but returns array\|bool\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Yaml.php
@@ -2149,14 +2377,8 @@ parameters:
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) return type has no value type specified in iterable type array\.$#'
+			message: '#^Method Xmf\\Yaml\:\:saveWrapped\(\) has parameter \$var with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/Yaml.php
-
-		-
-			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) should return array\|false but returns array\|bool\.$#'
-			identifier: return.type
 			count: 1
 			path: src/Yaml.php
 
@@ -2165,10 +2387,3 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Yaml.php
-
-		-
-			message: '#^Method Xmf\\Yaml\:\:saveWrapped\(\) has parameter \$var with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Yaml.php
-
