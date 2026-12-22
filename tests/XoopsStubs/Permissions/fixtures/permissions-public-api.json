@@ -82,6 +82,9 @@
         "static from(string|int $value): static",
         "static tryFrom(string|int $value): ?static"
     ],
+    "Xmf\\Permissions\\PermissionLabels": [
+        "static translate(array $defaults): array"
+    ],
     "Xmf\\Permissions\\PermissionMatrix": [
         "__construct(array $capabilities, array $subjects, array $assignments = array (\n)): mixed",
         "isDenied(Xmf\\Permissions\\PermissionSubject $subject, Xmf\\Permissions\\CapabilityDefinition $capability): bool",

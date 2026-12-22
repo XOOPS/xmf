@@ -10,7 +10,7 @@ namespace Xmf\Permissions;
  * Column toggles, row toggles and Grant/Deny exclusivity are handled by a
  * small inline script; the script and a default stylesheet are emitted once
  * per page. Field names default to PermissionMatrixService::FIELD_*.
- * Texts are English unless the module passes translated $labels.
+ * Texts come from the site language (PermissionLabels) unless the module passes $labels.
  */
 final class PermissionMatrixRenderer
 {
@@ -31,7 +31,7 @@ final class PermissionMatrixRenderer
      */
     public function __construct(array $labels = [])
     {
-        $this->labels = array_merge(self::DEFAULT_LABELS, array_intersect_key($labels, self::DEFAULT_LABELS));
+        $this->labels = array_merge(PermissionLabels::translate(self::DEFAULT_LABELS), array_intersect_key($labels, self::DEFAULT_LABELS));
     }
 
     public function renderGroupMatrix(

@@ -11,7 +11,7 @@ namespace Xmf\Permissions;
  * can be flipped, filtered, collapsed and edited by dragging across cells.
  * Changed cells are marked, a sticky bar counts them and offers Discard /
  * Save. The page wraps the output in its own <form> with a security token.
- * Texts are English unless the module passes translated $labels.
+ * Texts come from the site language (PermissionLabels) unless the module passes $labels.
  *
  * Extra blocks (e.g. a PermissionMatrixRenderer user table) go into
  * render()'s $appendix wrapped by panel(): they share the change count,
@@ -52,7 +52,7 @@ final class PermissionWorkbenchRenderer
      */
     public function __construct(array $labels = [])
     {
-        $this->labels = array_merge(self::DEFAULT_LABELS, array_intersect_key($labels, self::DEFAULT_LABELS));
+        $this->labels = array_merge(PermissionLabels::translate(self::DEFAULT_LABELS), array_intersect_key($labels, self::DEFAULT_LABELS));
     }
 
     /**

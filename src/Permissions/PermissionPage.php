@@ -61,7 +61,7 @@ final class PermissionPage
         ?PermissionWorkbench $workbench = null,
         ?PermissionMatrixService $matrices = null,
     ) {
-        $this->labels = array_merge(self::DEFAULT_LABELS, $labels);
+        $this->labels = array_merge(PermissionLabels::translate(self::DEFAULT_LABELS), $labels);
         $this->workbench = $workbench ?? PermissionWorkbench::fromXoops();
 
         $found = null;

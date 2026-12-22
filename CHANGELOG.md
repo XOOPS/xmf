@@ -10,6 +10,7 @@ Planned as 1.6.0, for XOOPS 2.8.
 * `Xmf\Permissions`: capabilities, permission matrix, workbench and scopes on top of the group permission gateway of 1.5.
 * `Xmf\ImportExport`, `Xmf\Pagination` and `Xmf\Presentation`: file formats, paginated results and data tables.
 * `PermissionSection` can exclude groups, for example guests. `PermissionPage` sends all ticks in one field and saves nothing when PHP cut the form off at `max_input_vars`.
+* The permission pages take their texts from the site language (`_AM_XMF_PERM_*` in `language/<name>/xmf.php`).
 * `Xmf\Versioning`: stores versions of content objects, compares them and restores an earlier one. Taken from XMF 2.0 without its events.
 * `Module\Helper`: `trans()`, `transAdmin()`, `transUser()`, `transMail()` and `transCore()`. A helper keeps its module name before the module is installed, so install callbacks can load language files.
 * `BlockPosition::toLogical()` and `toCssClass()` accept a text direction. The default keeps the 1.5 result.
