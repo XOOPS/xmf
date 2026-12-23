@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-23
+
 ### Added
 
 * `I18n\Xoops\Catalog\DbOverrideProvider::forDomain()` returns all overrides of one language file. The XOOPS core needs them before it defines the constants of that file.
