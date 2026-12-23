@@ -128,7 +128,7 @@ final class ReviewFixesTest extends TestCase
     #[RunInSeparateProcess]
     public function testTimestampsAreShownInTheTimeZoneOfTheVisitor(): void
     {
-        require __DIR__ . '/Presentation/fixtures/user-timestamp.php';
+        require_once __DIR__ . '/Presentation/fixtures/user-timestamp.php';
         date_default_timezone_set('UTC');
         $GLOBALS['xoopsConfig'] = ['server_TZ' => 0];
         $time = gmmktime(2, 30, 0, 12, 24, 2026);
