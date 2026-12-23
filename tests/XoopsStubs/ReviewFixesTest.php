@@ -70,6 +70,22 @@ final class ReviewFixesTest extends TestCase
         (new CsvFormat())->write([['=1+1' => 'a', "'=1+1" => 'b']]);
     }
 
+    public function testCsvHeadersThatReadWouldChangeAreRejected(): void
+    {
+        foreach ([' name', "name\t", "\tname", "\u{FEFF}name"] as $header) {
+            try {
+                (new CsvFormat())->write([[$header => 'a']]);
+                self::fail('Accepted: ' . json_encode($header));
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('whitespace', $e->getMessage());
+            }
+        }
+
+        $rows = [['id' => '1', "\u{FEFF}name" => 'a']];
+        $format = new CsvFormat();
+        self::assertSame($rows, iterator_to_array($format->read($format->write($rows)), false), 'only the first name can hold a file mark');
+    }
+
     public function testEmptyJsonObjectsAreRowsAndListsAreNot(): void
     {
         $format = new JsonFormat();

@@ -59,8 +59,10 @@ final class PublicApiParityTest extends TestCase
                         . ($p->isDefaultValueAvailable() ? ' = ' . var_export($p->getDefaultValue(), true) : ''),
                     $method->getParameters(),
                 );
+                // PHP 8.5 reports the class name where older versions report self.
+                $return = (string) ($method->getReturnType() ?? 'mixed');
                 $members[] = ($method->isStatic() ? 'static ' : '') . $method->getName()
-                    . '(' . implode(', ', $params) . '): ' . ($method->getReturnType() ?? 'mixed');
+                    . '(' . implode(', ', $params) . '): ' . ($return === $class ? 'self' : $return);
             }
             sort($members);
             $api[$class] = $members;
