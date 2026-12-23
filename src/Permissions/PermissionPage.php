@@ -153,7 +153,11 @@ final class PermissionPage
         if (!$saved) {
             return false;
         }
-        $after = $this->userDecisions($section);
+        try {
+            $after = $this->userDecisions($section);
+        } catch (PermissionReadException) {
+            return $changed; // saved, only the count is incomplete
+        }
 
         return $changed + count(array_diff_assoc($before, $after) + array_diff_assoc($after, $before));
     }
