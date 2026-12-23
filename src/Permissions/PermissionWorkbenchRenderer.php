@@ -93,7 +93,7 @@ final class PermissionWorkbenchRenderer
         // Visible until the script takes over, so the page can be saved without it.
         $html .= '<div class="xmfwb-savebar">'
             . '<span class="xmfwb-savebar__count" data-xmfwb="changes"></span>'
-            . '<button type="button" class="xmfwb-btn" data-xmfwb="discard">' . $l('discard') . '</button>'
+            . '<button type="reset" class="xmfwb-btn" data-xmfwb="discard">' . $l('discard') . '</button>'
             . '<button type="submit" class="xmfwb-btn xmfwb-btn--primary">' . $l('save') . '</button>'
             . '</div>';
 
@@ -196,9 +196,18 @@ final class PermissionWorkbenchRenderer
             . $this->escape(implode(',', $cells)) . '">';
 
         $ownNamed = [];
+        $names = [];
+        if (count($panels) > 1) {
+            foreach ($section->capabilities as $capability) {
+                $names[$capability->name] = $capability->label;
+            }
+        }
         foreach ($panels as $panel => $rows) {
-            $html .= '<div class="xmfwb-panel" role="tabpanel" data-panel="' . $this->escape((string) $panel) . '"'
-                . ($panel !== array_key_first($panels) ? ' hidden' : '') . '>';
+            // The script shows one panel at a time; without it all are visible, each with its name.
+            $html .= '<div class="xmfwb-panel" role="tabpanel" data-panel="' . $this->escape((string) $panel) . '">';
+            if (isset($names[$panel])) {
+                $html .= '<noscript><strong>' . $this->escape($names[$panel]) . '</strong></noscript>';
+            }
             $html .= $this->renderGrid($section, $rows, $state, $groups, $locked, $inheriting, $ownNamed);
             $html .= '</div>';
         }

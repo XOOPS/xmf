@@ -209,7 +209,7 @@ final class PermissionWorkbenchTest extends TestCase
         self::assertStringContainsString('name="xmf_perm[categories][category_read][10][3]" value="1" data-g="3" data-i="10" data-item="10" aria-label="News — Anonymous Users">', $html);
         self::assertStringNotContainsString('name="xmf_perm[categories][category_read][10][1]"', $html, 'locked webmasters are not posted');
         self::assertStringContainsString('<button type="button" role="tab" class="xmfwb-tab" data-tab="item_submit" aria-selected="false">Submit</button>', $html);
-        self::assertStringContainsString('data-panel="item_submit" hidden', $html);
+        self::assertStringContainsString('data-panel="item_submit"><noscript>', $html, 'usable without scripts');
         self::assertStringContainsString('style="--xmfwb-depth:1" data-depth-mark', $html);
         self::assertStringContainsString('data-storage="publisher"', $html);
         self::assertStringContainsString('Alles speichern', $html);

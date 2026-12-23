@@ -72,7 +72,10 @@ final class ReviewFixesTest extends TestCase
 
     public function testEmptyJsonObjectsAreRowsAndListsAreNot(): void
     {
-        self::assertSame([[], ['value']], iterator_to_array((new JsonFormat())->read('[{}, {"0": "value"}]'), false));
+        $format = new JsonFormat();
+        $rows = iterator_to_array($format->read('[{}, {"0": "value"}]'), false);
+        self::assertSame([[], ['value']], $rows);
+        self::assertSame($rows, iterator_to_array($format->read($format->write($rows)), false));
 
         $this->expectException(\InvalidArgumentException::class);
         iterator_to_array((new JsonFormat())->read('[[]]'));

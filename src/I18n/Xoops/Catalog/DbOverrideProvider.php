@@ -81,6 +81,11 @@ final class DbOverrideProvider implements ScopedOverrideProviderInterface
         return '' === $root ? null : $root . '/caches/i18n';
     }
 
+    /**
+     * @param string $locale canonical locale tag
+     *
+     * @return self the provider of that locale, one per locale
+     */
     public function withLocale(string $locale): self
     {
         return $locale === $this->locale

@@ -14,6 +14,9 @@
             return;
         }
         root.dataset.ready = '1';
+        root.querySelectorAll('.xmfwb-section').forEach((section) => {
+            section.querySelectorAll('.xmfwb-panel').forEach((panel, index) => { panel.hidden = index > 0; });
+        });
         const form = root.closest('form');
         const storageKey = root.dataset.storage ? 'xmfwb:' + root.dataset.storage : '';
         const layout = (storageKey && store.get(storageKey)) || {};
@@ -210,6 +213,7 @@
             } else if (action === 'expand' || action === 'collapse') {
                 root.querySelectorAll('.xmfwb-section').forEach((s) => { s.open = action === 'expand'; });
             } else if (action === 'discard') {
+                event.preventDefault(); // a plain reset button without this script
                 root.querySelectorAll('input[data-own]').forEach((t) => setOwn(t.closest('.xmfwb-section'), t.dataset.own, t.defaultChecked));
                 boxes(root).forEach((b) => { b.checked = b.defaultChecked; });
                 extras(root).forEach((el) => {

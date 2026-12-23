@@ -44,4 +44,5 @@
 .xmfwb-savebar{position:sticky;inset-block-end:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-block-start:12px;padding:10px 14px;border:1px solid var(--wb-changed-line);border-radius:8px;background:var(--wb-changed);box-shadow:0 -4px 16px rgba(15,23,42,.12)}
 .xmfwb-savebar__count{margin-inline-end:auto;font-weight:600}
 .xmfwb [hidden]{display:none!important}
+.xmfwb:not([data-ready]) :is(.xmfwb-toolbar,.xmfwb-tabs,.xmfwb-copy,[data-xmfwb=flip],[data-toggle-group],[data-toggle-item]){display:none}
 @media (prefers-reduced-motion:reduce){.xmfwb *{transition:none!important}}

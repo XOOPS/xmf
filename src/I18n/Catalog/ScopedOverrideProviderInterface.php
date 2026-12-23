@@ -27,5 +27,10 @@ namespace Xmf\I18n\Catalog;
  */
 interface ScopedOverrideProviderInterface extends OverrideProviderInterface
 {
+    /**
+     * @param string $locale canonical locale tag
+     *
+     * @return OverrideProviderInterface the provider of that locale
+     */
     public function withLocale(string $locale): OverrideProviderInterface;
 }

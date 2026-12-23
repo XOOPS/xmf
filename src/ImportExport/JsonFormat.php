@@ -30,7 +30,7 @@ final readonly class JsonFormat implements FormatInterface
     {
         $data = [];
         foreach ($rows as $row) {
-            $data[] = $row;
+            $data[] = (object) $row; // read() accepts objects only
         }
 
         return json_encode($data, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
