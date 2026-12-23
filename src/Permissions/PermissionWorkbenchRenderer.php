@@ -261,7 +261,7 @@ final class PermissionWorkbenchRenderer
                 $ownNamed[$itemId] = true;
                 $field = PermissionWorkbench::FIELD_OWN . '[' . $sectionKey . '][' . $itemId . ']';
                 $html .= ($named ? '<input type="hidden" name="' . $field . '" value="0">' : '')
-                    . '<label class="xmfwb-own"><input type="checkbox" value="1" data-own="' . $itemId . '"'
+                    . '<label class="xmfwb-own' . ($named ? '' : ' is-copy') . '"><input type="checkbox" value="1" data-own="' . $itemId . '"'
                     . ($named ? ' name="' . $field . '"' : '') . ($inherits ? '' : ' checked') . '>'
                     . '<span>' . $this->escape($this->labels['own']) . '</span></label>';
             }

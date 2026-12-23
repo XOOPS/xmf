@@ -234,6 +234,10 @@ final class PermissionMatrixServiceTest extends TestCase
         self::assertStringNotContainsString('data-tab="post"', $html, 'one item: rows, not tabs');
         self::assertStringContainsString('<details class="xmfwb-section xmfwb-extra" open data-section="users">', $html);
         self::assertLessThan(strpos($html, 'xmfwb-savebar'), strpos($html, 'name="u"'), 'panel inside the workbench, before Save');
+
+        $tabs = $renderer->render([new PermissionSection('tabs', 'Tabs', $this->capabilities, [10 => 'A', 11 => 'B'], scope: $this->categories)], [], $workbench->groups());
+        self::assertStringContainsString('<label class="xmfwb-own is-copy"><input type="checkbox" value="1" data-own="10" checked>', $tabs, 'second panel: no field, hidden without scripts');
+        self::assertSame(1, substr_count($tabs, 'type="checkbox" value="1" data-own="10" name='), 'one field per item');
     }
 
     /** @return array{0: PermissionWorkbench, 1: list<PermissionSection>} */
