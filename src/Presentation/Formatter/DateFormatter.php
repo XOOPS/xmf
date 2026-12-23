@@ -7,6 +7,13 @@ namespace Xmf\Presentation\Formatter;
 use Xmf\Presentation\Cell;
 use Xmf\Presentation\FormatterInterface;
 
+/**
+ * Formats a date for a table cell.
+ *
+ * A timestamp is shown in the time zone of the visitor, as formatTimestamp() of
+ * XOOPS does; without a running XOOPS, in UTC. A date written as text and a
+ * DateTimeInterface keep their own time.
+ */
 final readonly class DateFormatter implements FormatterInterface
 {
     public function __construct(private string $format = 'Y-m-d')
@@ -21,7 +28,15 @@ final readonly class DateFormatter implements FormatterInterface
         if (is_int($value) || (is_string($value) && '' !== trim($value))) {
             $isTimestamp = is_int($value) || ctype_digit($value);
             try {
-                return Cell::text((new \DateTimeImmutable($isTimestamp ? '@' . $value : $value))->format($this->format));
+                $date = new \DateTimeImmutable($isTimestamp ? '@' . $value : $value);
+                $config = $GLOBALS['xoopsConfig'] ?? null;
+                if ($isTimestamp && is_array($config) && isset($config['server_TZ']) && \function_exists('xoops_getUserTimestamp')) {
+                    $local = \xoops_getUserTimestamp((int) $value);
+
+                    return Cell::text(date($this->format, is_int($local) ? $local : (int) $value));
+                }
+
+                return Cell::text($date->format($this->format));
             } catch (\Throwable) {
                 return Cell::text((string) $value);
             }
