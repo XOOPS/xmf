@@ -270,14 +270,33 @@ final class PermissionMatrixServiceTest extends TestCase
         self::assertSame(0, $page(10)->save($users + [PermissionPage::FIELD_USERS_ITEM => 10]), 'item inherits: ignored');
         self::assertSame([], $this->assignments->assignmentsForSubjectType(7, PermissionSubjectType::User, 10));
 
-        self::assertSame(1, $page(10)->save($users + [
+        self::assertSame(2, $page(10)->save($users + [
             PermissionWorkbench::FIELD_OWN => ['cats' => [10 => '1']],
             PermissionPage::FIELD_USERS_ITEM => 10,
-        ]), 'own rights switched on in the same save');
+        ]), 'own rights switched on in the same save, and the right of one user');
         self::assertCount(1, $this->assignments->assignmentsForSubjectType(7, PermissionSubjectType::User, 10));
 
-        self::assertSame(0, $page(0)->save($users + [PermissionPage::FIELD_USERS_ITEM => 0]), 'the defaults always take users');
+        self::assertSame(1, $page(0)->save($users + [PermissionPage::FIELD_USERS_ITEM => 0]), 'the defaults always take users');
         self::assertCount(1, $this->assignments->assignmentsForSubjectType(7, PermissionSubjectType::User, 0));
+    }
+
+    public function testPageCountsTheChangedRightsOfSingleUsers(): void
+    {
+        [$workbench, $sections] = $this->workbench();
+        $save = fn(array $fields): int|false => (new PermissionPage(7, $sections, [], 'cats', 'permissions.php', 0, $workbench, $this->service))
+            ->save($fields + [
+                PermissionMatrixService::FIELD_USER_LOOKUP => [42 => ['uid' => '42'], 43 => ['uid' => '43']],
+                PermissionPage::FIELD_USERS_ITEM => 0,
+            ]);
+        $grantBoth = [PermissionMatrixService::FIELD_USERS => ['view' => [42 => '1', 43 => '1']]];
+
+        self::assertSame(2, $save($grantBoth), 'two users granted');
+        self::assertSame(0, $save($grantBoth), 'nothing changed');
+        self::assertSame(1, $save([
+            PermissionMatrixService::FIELD_USERS => ['view' => [42 => '1']],
+            PermissionMatrixService::FIELD_USER_DENIALS => ['view' => [43 => '1']],
+        ]), 'a grant that becomes a denial is one change');
+        self::assertSame(2, $save([]), 'both removed');
     }
 
     public function testPageRendersTheFormTokenAndAReadOnlyUserTableForAnInheritingItem(): void

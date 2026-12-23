@@ -1,5 +1,11 @@
 # XMF ChangeLog
 
+## [1.6.1] - 2026-12-23
+
+### Bug Fixes
+
+* `Permissions\PermissionPage` counts the changed rights of single users in its message. When only those had changed, it reported "0 permission changes saved", although they were saved.
+
 ## [1.6.0] - 2026-12-22
 
 The library features that XOOPS 2.8 uses. No public method of 1.5 was removed.

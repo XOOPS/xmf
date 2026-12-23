@@ -117,7 +117,8 @@ final class PermissionPage
 
     /**
      * Save a submission: the workbench cells, then the user table when it was
-     * posted for this page's item. Returns the changed cell count or false.
+     * posted for this page's item. Returns the changed cell count, which includes
+     * the changed rights of single users, or false.
      *
      * @param array<string, mixed> $submission
      */
@@ -139,7 +140,8 @@ final class PermissionPage
             return $changed;
         }
 
-        return $this->matrices->saveUsers(
+        $before = $this->userDecisions($section);
+        $saved = $this->matrices->saveUsers(
             $this->moduleId,
             $section->capabilities,
             $submission,
@@ -147,7 +149,24 @@ final class PermissionPage
             $actorUserId,
             'Permissions page',
             $section->scope,
-        ) ? $changed : false;
+        );
+        if (!$saved) {
+            return false;
+        }
+        $after = $this->userDecisions($section);
+
+        return $changed + count(array_diff_assoc($before, $after) + array_diff_assoc($after, $before));
+    }
+
+    /** @return array<string, string> "user id:capability" => decision, for the item of the user table */
+    private function userDecisions(PermissionSection $section): array
+    {
+        $decisions = [];
+        foreach ($this->matrices?->userMatrix($this->moduleId, $section->capabilities, $this->userItemId, 0)->assignments ?? [] as $row) {
+            $decisions[$row->subjectId . ':' . $row->capability] = $row->decision->value;
+        }
+
+        return $decisions;
     }
 
     /** The page form with its security token. */
