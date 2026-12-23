@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xmf\Test;
 
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Xmf\ImportExport\CsvFormat;
 use Xmf\ImportExport\FieldMap;
@@ -122,6 +123,21 @@ final class ReviewFixesTest extends TestCase
     {
         self::assertSame(PHP_INT_MAX, PaginatedResult::fromArray([], 5, PHP_INT_MAX, 10)->offset());
         self::assertSame(20, PaginatedResult::fromArray([], 50, 3, 10)->offset());
+    }
+
+    #[RunInSeparateProcess]
+    public function testTimestampsAreShownInTheTimeZoneOfTheVisitor(): void
+    {
+        require_once __DIR__ . '/Presentation/fixtures/user-timestamp.php';
+        date_default_timezone_set('UTC');
+        $GLOBALS['xoopsConfig'] = ['server_TZ' => 0];
+        $time = gmmktime(2, 30, 0, 12, 24, 2026);
+        $formatter = new DateFormatter('Y-m-d H:i');
+
+        self::assertSame('2026-12-23 21:30', $formatter->format($time)->text);
+        self::assertSame('2026-12-23 21:30', $formatter->format((string) $time)->text);
+        self::assertSame('2026-12-24 02:30', $formatter->format('2026-12-24 02:30')->text, 'text keeps its time');
+        self::assertSame('99999999999999999999', $formatter->format('99999999999999999999')->text);
     }
 
     public function testBrokenTimestampsAreShownAsText(): void
