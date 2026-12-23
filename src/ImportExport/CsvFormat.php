@@ -86,13 +86,14 @@ final readonly class CsvFormat implements FormatInterface
                     if ([] === $headers || in_array('', $headers, true)) {
                         throw new \InvalidArgumentException('CSV rows must have non-empty string keys.');
                     }
-                    $columns = array_map($this->normaliseValue(...), $headers);
                     // read() trims the names, drops a byte order mark of the first and rejects equal names.
-                    foreach ($columns as $index => $column) {
-                        if (trim($column) !== $column || (0 === $index && str_starts_with($column, "\u{FEFF}"))) {
+                    foreach ($headers as $index => $header) {
+                        $name = (string) $header;
+                        if (trim($name) !== $name || (0 === $index && str_starts_with($name, "\u{FEFF}"))) {
                             throw new \InvalidArgumentException('CSV headers cannot start or end with whitespace or a byte order mark.');
                         }
                     }
+                    $columns = array_map($this->normaliseValue(...), $headers);
                     if (count($columns) !== count(array_unique($columns))) {
                         throw new \InvalidArgumentException('CSV headers must be unique, also after formulas were escaped.');
                     }

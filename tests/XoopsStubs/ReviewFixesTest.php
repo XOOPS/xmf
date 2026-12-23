@@ -72,7 +72,7 @@ final class ReviewFixesTest extends TestCase
 
     public function testCsvHeadersThatReadWouldChangeAreRejected(): void
     {
-        foreach ([' name', "name\t", "\u{FEFF}name"] as $header) {
+        foreach ([' name', "name\t", "\tname", "\u{FEFF}name"] as $header) {
             try {
                 (new CsvFormat())->write([[$header => 'a']]);
                 self::fail('Accepted: ' . json_encode($header));
