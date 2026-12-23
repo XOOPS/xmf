@@ -86,7 +86,12 @@ final readonly class CsvFormat implements FormatInterface
                     if ([] === $headers || in_array('', $headers, true)) {
                         throw new \InvalidArgumentException('CSV rows must have non-empty string keys.');
                     }
-                    $this->putRow($stream, array_map($this->normaliseValue(...), $headers));
+                    $columns = array_map($this->normaliseValue(...), $headers);
+                    // read() rejects a file with two equal column names.
+                    if (count($columns) !== count(array_unique($columns))) {
+                        throw new \InvalidArgumentException('CSV headers must be unique, also after formulas were escaped.');
+                    }
+                    $this->putRow($stream, $columns);
                 }
 
                 $unexpected = array_diff(array_keys($row), $headers);

@@ -64,6 +64,12 @@ final class ReviewFixesTest extends TestCase
         self::assertSame("'=1+1\nplain\n", (new CsvFormat())->write([['=1+1' => 'plain']]));
     }
 
+    public function testCsvHeadersThatBecomeEqualAreRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new CsvFormat())->write([['=1+1' => 'a', "'=1+1" => 'b']]);
+    }
+
     public function testEmptyJsonObjectsAreRowsAndListsAreNot(): void
     {
         self::assertSame([[], ['value']], iterator_to_array((new JsonFormat())->read('[{}, {"0": "value"}]'), false));
