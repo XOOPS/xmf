@@ -80,6 +80,10 @@ final class ReviewFixesTest extends TestCase
                 self::assertStringContainsString('whitespace', $e->getMessage());
             }
         }
+
+        $rows = [['id' => '1', "\u{FEFF}name" => 'a']];
+        $format = new CsvFormat();
+        self::assertSame($rows, iterator_to_array($format->read($format->write($rows)), false), 'only the first name can hold a file mark');
     }
 
     public function testEmptyJsonObjectsAreRowsAndListsAreNot(): void
