@@ -53,6 +53,13 @@ abstract class AbstractHelper
     {
         $this->module = null;
 
+        // Keep the requested domain even before the module has a database row.
+        // Install and upgrade callbacks need language loading and path resolution
+        // while getByDirname() legitimately still returns false.
+        if (!empty($dirname)) {
+            $this->dirname = (string) $dirname;
+        }
+
         if (class_exists('Xoops', false)) {
             $xoops = \Xoops::getInstance();
         }
@@ -145,5 +152,78 @@ abstract class AbstractHelper
             $value = json_encode($value);
         }
         return (string) $value;
+    }
+
+    /**
+     * Translate a key in this helper's module.
+     *
+     * This is a total function: a missing catalog, an uninitialised engine, or
+     * a complete miss returns the original key.
+     *
+     * @param array<string, scalar|null> $params
+     * @param string|null                $locale  another locale tag for this call only
+     * @param string|null                $context reserved for a later version, without effect
+     */
+    public function trans(
+        string $key,
+        array $params = [],
+        string $domain = 'main',
+        ?int $count = null,
+        ?string $locale = null,
+        ?string $context = null
+    ): string {
+        return \Xmf\I18n\Translation::translate((string) $this->dirname, $key, $params, $domain, $count, $locale);
+    }
+
+    /**
+     * @param array<string, scalar|null> $params
+     */
+    public function transAdmin(
+        string $key,
+        array $params = [],
+        ?int $count = null,
+        ?string $locale = null,
+        ?string $context = null
+    ): string {
+        return $this->trans($key, $params, 'admin', $count, $locale, $context);
+    }
+
+    /**
+     * @param array<string, scalar|null> $params
+     */
+    public function transUser(
+        string $key,
+        array $params = [],
+        ?int $count = null,
+        ?string $locale = null,
+        ?string $context = null
+    ): string {
+        return $this->trans($key, $params, 'user', $count, $locale, $context);
+    }
+
+    /**
+     * @param array<string, scalar|null> $params
+     */
+    public function transMail(
+        string $key,
+        array $params = [],
+        ?int $count = null,
+        ?string $locale = null,
+        ?string $context = null
+    ): string {
+        return $this->trans($key, $params, 'mail', $count, $locale, $context);
+    }
+
+    /**
+     * @param array<string, scalar|null> $params
+     */
+    public function transCore(
+        string $key,
+        array $params = [],
+        ?int $count = null,
+        ?string $locale = null,
+        ?string $context = null
+    ): string {
+        return $this->trans($key, $params, 'core', $count, $locale, $context);
     }
 }

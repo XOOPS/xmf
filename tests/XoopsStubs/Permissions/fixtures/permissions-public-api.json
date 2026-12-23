@@ -1,0 +1,205 @@
+{
+    "Xmf\\Permissions\\CapabilityAssignmentStore": [
+        "__construct(XoopsDatabase $db, string $tableName = 'xmf_permission_assignments'): mixed",
+        "assignmentsForModule(int $moduleId, ?array $itemIds = NULL): array",
+        "assignmentsForSubject(int $moduleId, Xmf\\Permissions\\PermissionSubjectType $subjectType, int $subjectId): array",
+        "assignmentsForSubjectType(int $moduleId, Xmf\\Permissions\\PermissionSubjectType $subjectType, int $itemId = 1): array",
+        "const TABLE",
+        "deleteItem(int $moduleId, int $itemId, ?array $capabilityNames = NULL): bool",
+        "ensureSchema(): bool",
+        "replaceAssignments(int $moduleId, Xmf\\Permissions\\PermissionSubjectType $subjectType, array $assignments, ?int $actorUserId = NULL, string $reason = '', int $itemId = 1, ?array $capabilityNames = NULL): bool",
+        "static fromXoops(): self"
+    ],
+    "Xmf\\Permissions\\CapabilityDefinition": [
+        "__construct(string $name, string $label, string $description = '', bool $destructive = false): mixed",
+        "property bool $destructive",
+        "property string $description",
+        "property string $label",
+        "property string $name"
+    ],
+    "Xmf\\Permissions\\CapabilityPermissionService": [
+        "__construct(Xmf\\Permissions\\GroupPermissionGateway $groups, Xmf\\Permissions\\CapabilityAssignmentStore $assignments, Xmf\\Permissions\\PermissionScopeStore $scopes, int $anonymousGroupId = 3): mixed",
+        "allowedItemIds(int $moduleId, string $capability, ?XoopsUser $user, array $itemIds, ?Xmf\\Permissions\\PermissionScope $scope = NULL): array",
+        "forget(): void",
+        "isAllowed(int $moduleId, string $capability, ?XoopsUser $user = NULL, int $itemId = 1, ?Xmf\\Permissions\\PermissionScope $scope = NULL): bool",
+        "static fromXoops(): self"
+    ],
+    "Xmf\\Permissions\\CoreGroupPermissionGateway": [
+        "__construct(object $handler): mixed",
+        "add(string $permissionName, int $itemId, int $groupId, int $moduleId): bool",
+        "deleteItem(string $permissionName, int $itemId, int $moduleId): bool",
+        "groupIds(string $permissionName, int $itemId, int $moduleId): array",
+        "replaceOnConnection(string $name, int $itemId, int $moduleId, array $desired): ?string",
+        "rightsByItem(string $permissionName, int $moduleId): array",
+        "static fromXoops(): self",
+        "withItemLock(int $moduleId, int $itemId, callable $operation): array"
+    ],
+    "Xmf\\Permissions\\EffectivePermissionResolver": [
+        "static isAllowed(int $userId, array $groupIds, string $capability, int $sourceItemId, array $groupRights, array $userAssignments): bool"
+    ],
+    "Xmf\\Permissions\\GroupPermissionGateway": [
+        "add(string $permissionName, int $itemId, int $groupId, int $moduleId): bool",
+        "deleteItem(string $permissionName, int $itemId, int $moduleId): bool",
+        "groupIds(string $permissionName, int $itemId, int $moduleId): array",
+        "rightsByItem(string $permissionName, int $moduleId): array"
+    ],
+    "Xmf\\Permissions\\GroupPermissionMatrixSynchronizer": [
+        "__construct(Xmf\\Permissions\\GroupPermissionGateway $gateway): mixed",
+        "synchronize(int $moduleId, array $capabilityNames, array $allowedGroupIds, array $submittedPermissions, array $requiredGroupIds = array (\n), int $itemId = 1): bool"
+    ],
+    "Xmf\\Permissions\\GroupPermissionSynchronizer": [
+        "__construct(Xmf\\Permissions\\GroupPermissionGateway $gateway): mixed",
+        "const LOCK_TIMEOUT",
+        "const NOT_REMOVED",
+        "const READ_FAILED",
+        "const REPLACED",
+        "const RESTORED",
+        "const RESTORE_FAILED",
+        "const UNCHANGED",
+        "synchronize(int $moduleId, string $permissionName, int $itemId, array $groupIds): bool",
+        "synchronizeWithOutcome(int $moduleId, string $permissionName, int $itemId, array $groupIds): string"
+    ],
+    "Xmf\\Permissions\\ItemPermission": [
+        "__construct(string $moduleDirname, string $permName = ''): mixed",
+        "accessGranted(string $permName, int $itemId, ?int $groupId = NULL): bool",
+        "deletePermissions(int $itemId): bool",
+        "savePermissions(int $itemId, array $groupIds, string $permName): bool"
+    ],
+    "Xmf\\Permissions\\PermissionAssignment": [
+        "__construct(Xmf\\Permissions\\PermissionSubjectType $subjectType, int $subjectId, string $capability, Xmf\\Permissions\\PermissionDecision $decision = \\Xmf\\Permissions\\PermissionDecision::Grant, int $itemId = 1): mixed",
+        "property Xmf\\Permissions\\PermissionDecision $decision",
+        "property Xmf\\Permissions\\PermissionSubjectType $subjectType",
+        "property int $itemId",
+        "property int $subjectId",
+        "property string $capability"
+    ],
+    "Xmf\\Permissions\\PermissionDecision": [
+        "const Deny",
+        "const Grant",
+        "property string $name",
+        "property string $value",
+        "static cases(): array",
+        "static from(string|int $value): static",
+        "static tryFrom(string|int $value): ?static"
+    ],
+    "Xmf\\Permissions\\PermissionLabels": [
+        "static translate(array $defaults): array"
+    ],
+    "Xmf\\Permissions\\PermissionMatrix": [
+        "__construct(array $capabilities, array $subjects, array $assignments = array (\n)): mixed",
+        "isDenied(Xmf\\Permissions\\PermissionSubject $subject, Xmf\\Permissions\\CapabilityDefinition $capability): bool",
+        "isGranted(Xmf\\Permissions\\PermissionSubject $subject, Xmf\\Permissions\\CapabilityDefinition $capability): bool",
+        "property array $assignments",
+        "property array $capabilities",
+        "property array $subjects"
+    ],
+    "Xmf\\Permissions\\PermissionMatrixFactory": [
+        "groupMatrix(array $capabilities, array $groupLabels, array $selections, array $lockedGroupIds = array (\n)): Xmf\\Permissions\\PermissionMatrix",
+        "userMatrix(array $capabilities, array $userLabels, array $assignments = array (\n), int $blankRows = 5): Xmf\\Permissions\\PermissionMatrix"
+    ],
+    "Xmf\\Permissions\\PermissionMatrixRenderer": [
+        "__construct(array $labels = array (\n)): mixed",
+        "renderGroupMatrix(Xmf\\Permissions\\PermissionMatrix $matrix, string $subjectColumnLabel = 'Group', bool $readOnly = false, string $fieldName = 'permissions'): string",
+        "renderUserMatrix(Xmf\\Permissions\\PermissionMatrix $matrix, string $subjectColumnLabel = 'User', bool $readOnly = false, string $fieldName = 'user_permissions', ?string $denyFieldName = 'user_permission_denials'): string"
+    ],
+    "Xmf\\Permissions\\PermissionMatrixService": [
+        "__construct(Xmf\\Permissions\\GroupPermissionGateway $groups, Xmf\\Permissions\\CapabilityAssignmentStore $assignments, Xmf\\Permissions\\PermissionScopeStore $scopes, object $members, ?array $adminGroupIds = NULL): mixed",
+        "const FIELD_GROUPS",
+        "const FIELD_USERS",
+        "const FIELD_USER_DENIALS",
+        "const FIELD_USER_LOOKUP",
+        "deleteItem(int $moduleId, array $capabilities, int $itemId, ?Xmf\\Permissions\\PermissionScope $scope = NULL): bool",
+        "ensureSchema(): bool",
+        "groupMatrix(int $moduleId, array $capabilities, int $itemId = 1): Xmf\\Permissions\\PermissionMatrix",
+        "hasOwnRights(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, int $itemId): bool",
+        "save(int $moduleId, array $capabilities, array $submission, int $itemId = 1, ?int $actorUserId = NULL, string $reason = '', ?Xmf\\Permissions\\PermissionScope $scope = NULL): bool",
+        "saveUsers(int $moduleId, array $capabilities, array $submission, int $itemId = 1, ?int $actorUserId = NULL, string $reason = '', ?Xmf\\Permissions\\PermissionScope $scope = NULL): bool",
+        "setOwnRights(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, array $capabilities, int $itemId, bool $own): bool",
+        "sourceItemId(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, int $itemId): int",
+        "static fromXoops(): self",
+        "static postedSubmission(): array",
+        "userMatrix(int $moduleId, array $capabilities, int $itemId = 1, int $blankRows = 5): Xmf\\Permissions\\PermissionMatrix"
+    ],
+    "Xmf\\Permissions\\PermissionMatrixSubmissionNormalizer": [
+        "normalize(Xmf\\Permissions\\PermissionSubjectType $subjectType, array $capabilityNames, array $submittedGrants, array $submittedLookups, array $submittedDenials, callable $subjectResolver, int $itemId = 1): array",
+        "normalizeUserAssignments(array $capabilityNames, array $submittedGrants, array $submittedLookups, array $submittedDenials, callable $subjectResolver, int $itemId = 1): array"
+    ],
+    "Xmf\\Permissions\\PermissionPage": [
+        "__construct(int $moduleId, array $sections, array $labels = array (\n), ?string $userSection = NULL, string $action = 'permissions.php', ?int $userItemId = NULL, ?Xmf\\Permissions\\PermissionWorkbench $workbench = NULL, ?Xmf\\Permissions\\PermissionMatrixService $matrices = NULL): mixed",
+        "const FIELD_USERS_ITEM",
+        "const PARAM_ITEM",
+        "handle(): void",
+        "render(): string",
+        "save(array $submission, ?int $actorUserId = NULL): int|false"
+    ],
+    "Xmf\\Permissions\\PermissionReadException": [],
+    "Xmf\\Permissions\\PermissionScope": [
+        "__construct(string $name, callable $parentOf): mixed",
+        "const DEFAULT_ITEM_ID",
+        "const MODULE_ITEM_ID",
+        "path(int $itemId): array",
+        "property Closure $parentOf",
+        "property string $name"
+    ],
+    "Xmf\\Permissions\\PermissionScopeStore": [
+        "__construct(XoopsDatabase $db, string $tableName = 'xmf_permission_scopes'): mixed",
+        "const TABLE",
+        "ensureSchema(): bool",
+        "forget(): void",
+        "hasOwnRights(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, int $itemId): bool",
+        "ownItems(int $moduleId, string $scope): array",
+        "setOwnRights(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, int $itemId, bool $own): bool",
+        "sourceItemId(int $moduleId, Xmf\\Permissions\\PermissionScope $scope, int $itemId): int",
+        "static fromXoops(): self"
+    ],
+    "Xmf\\Permissions\\PermissionSection": [
+        "__construct(string $key, string $title, array $capabilities, array $items, string $description = '', array $depths = array (\n), ?Xmf\\Permissions\\PermissionScope $scope = NULL, array $excludedGroups = array (\n)): mixed",
+        "capabilityNames(): array",
+        "property ?Xmf\\Permissions\\PermissionScope $scope",
+        "property array $capabilities",
+        "property array $depths",
+        "property array $excludedGroups",
+        "property array $items",
+        "property string $description",
+        "property string $key",
+        "property string $title",
+        "static tree(array $nodes): array"
+    ],
+    "Xmf\\Permissions\\PermissionSubject": [
+        "__construct(Xmf\\Permissions\\PermissionSubjectType $type, int $id, string $label, bool $locked = false): mixed",
+        "property Xmf\\Permissions\\PermissionSubjectType $type",
+        "property bool $locked",
+        "property int $id",
+        "property string $label"
+    ],
+    "Xmf\\Permissions\\PermissionSubjectType": [
+        "const Group",
+        "const User",
+        "property string $name",
+        "property string $value",
+        "static cases(): array",
+        "static from(string|int $value): static",
+        "static tryFrom(string|int $value): ?static"
+    ],
+    "Xmf\\Permissions\\PermissionWorkbench": [
+        "__construct(Xmf\\Permissions\\GroupPermissionGateway $groups, object $members, ?array $adminGroupIds = NULL, ?Xmf\\Permissions\\PermissionMatrixService $matrices = NULL): mixed",
+        "adminGroupIds(): array",
+        "const FIELD",
+        "const FIELD_CELLS",
+        "const FIELD_END",
+        "const FIELD_OWN",
+        "const FIELD_PACKED",
+        "groups(): array",
+        "inheriting(int $moduleId, array $sections): array",
+        "save(int $moduleId, array $sections, array $submission): int|false",
+        "state(int $moduleId, array $sections): array",
+        "static fromXoops(): self",
+        "static postedSubmission(): array",
+        "static unpack(string $packed): array"
+    ],
+    "Xmf\\Permissions\\PermissionWorkbenchRenderer": [
+        "__construct(array $labels = array (\n)): mixed",
+        "panel(string $key, string $title, string $html, string $description = ''): string",
+        "render(array $sections, array $state, array $groups, array $lockedGroups = array (\n), string $storageKey = '', array $inheriting = array (\n), string $appendix = ''): string"
+    ]
+}

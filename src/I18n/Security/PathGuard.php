@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace Xmf\I18n\Security;
 
+use Xmf\I18n\Locale\LocaleTag;
+
 /**
  * Fail-closed filesystem path validation for the Xmf\I18n engine.
  *
@@ -229,6 +231,62 @@ final class PathGuard
         }
 
         return $value;
+    }
+
+    /**
+     * Resolve a path that may not exist yet, including its parent folders.
+     *
+     * resolve() needs an existing parent folder. A writer that creates the folders itself
+     * uses this method: the existing part of the path is resolved by resolve(), with the same
+     * checks, and the missing part is appended to it.
+     *
+     * @param string $root     an existing directory (the boundary, trusted)
+     * @param string $relative untrusted relative path
+     *
+     * @return string the absolute, contained path
+     *
+     * @throws PathException as resolve(), and when a file is in the place of a folder
+     */
+    public static function resolveTarget(string $root, string $relative): string
+    {
+        self::assertNoNulOrStream($root);
+        self::assertPathSyntax($relative);
+        if (self::isAbsoluteOrUnc($relative)) {
+            throw new PathException("Relative path must not be absolute or UNC: {$relative}");
+        }
+
+        $segments = array_filter(explode('/', self::canonicalize($relative)), static fn (string $name): bool => $name !== '');
+        $base     = rtrim(self::resolve($root, ''), '/');
+        $missing  = [];
+        while ($segments !== []) {
+            $candidate = $base . '/' . implode('/', $segments);
+            // A dangling link counts as existing, so resolve() refuses it.
+            if (file_exists($candidate) || is_link($candidate)) {
+                break;
+            }
+            array_unshift($missing, (string) array_pop($segments));
+        }
+
+        $existing = self::resolve($root, implode('/', $segments));
+        if ($missing === []) {
+            return $existing;
+        }
+        if (!is_dir($existing)) {
+            throw new PathException("Path has a file in the place of a folder: {$relative}");
+        }
+
+        return rtrim($existing, '/') . '/' . implode('/', $missing);
+    }
+
+    /**
+     * Validate a locale tag component, delegating canonical-form checking to
+     * {@see LocaleTag::assertCanonical()}. Fail-closed: never rewrites.
+     *
+     * @throws PathException
+     */
+    public static function locale(string $value): string
+    {
+        return LocaleTag::assertCanonical($value);
     }
 
     /**

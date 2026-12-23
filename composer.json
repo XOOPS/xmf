@@ -32,6 +32,10 @@
     "roave/security-advisories": "dev-latest",
     "squizlabs/php_codesniffer": "^3.11 || ^4.0"
   },
+  "suggest": {
+    "ext-intl": "Script detection for the text direction of a locale",
+    "punic/punic": "Full CLDR plural rules; without it XMF uses a built-in table"
+  },
   "autoload": {
     "psr-4": {
       "Xmf\\": "src/"
@@ -50,6 +54,8 @@
   "scripts": {
     "test": "phpunit --colors=always",
     "phpunit": "phpunit --colors=always",
+    "test:i18n": "phpunit --configuration=phpunit-i18n.xml.dist --colors=always",
+    "test:xoops": "phpunit --configuration=phpunit-xoops.xml.dist --colors=always",
     "test:core": "phpunit --no-configuration --bootstrap tests/core-bootstrap.php tests/GenericHelperConfigTest.php tests/I18n/Security/PathGuardAnchorTest.php tests/IncompleteReadTest.php tests/ModuleConfigTest.php tests/PermissionForGroupsTest.php tests/XmfAdditionsTest.php tests/XmfConformanceTest.php",
     "lint": "phpcs",
     "analyse": "phpstan analyse",
@@ -61,7 +67,9 @@
     "ci": [
       "@lint",
       "@analyse",
-      "@test"
+      "@test",
+      "@test:i18n",
+      "@test:xoops"
     ]
   },
   "scripts-descriptions": {
@@ -77,6 +85,11 @@
     "sort-packages": true,
     "optimize-autoloader": true,
     "preferred-install": "dist"
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-master": "1.6.x-dev"
+    }
   },
   "minimum-stability": "stable",
   "prefer-stable": true,

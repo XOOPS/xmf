@@ -13,6 +13,9 @@
         <testsuite name="Behavior">
             <directory>./tests</directory>
             <exclude>./tests/unit</exclude>
+            <!-- These have their own configurations: phpunit-i18n.xml.dist and phpunit-xoops.xml.dist -->
+            <exclude>./tests/I18nEngine</exclude>
+            <exclude>./tests/XoopsStubs</exclude>
             <!-- These need the XOOPS core test bootstrap and run in core's library suite -->
             <exclude>./tests/GenericHelperConfigTest.php</exclude>
             <exclude>./tests/I18n/Security/PathGuardAnchorTest.php</exclude>
