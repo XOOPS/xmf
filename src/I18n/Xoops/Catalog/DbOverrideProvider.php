@@ -109,6 +109,32 @@ final class DbOverrideProvider implements ScopedOverrideProviderInterface
         return $this->map[$mapKey] ?? null;
     }
 
+    /**
+     * All overrides of one language file, for code that needs them before the file is loaded.
+     *
+     * Like lookup(), it throws nothing: without a database or a cache there are no overrides.
+     *
+     * @param string $dirname module dirname, or an empty string for the core
+     * @param string $domain  translation domain, which is the name of the language file
+     *
+     * @return array<string,string> text by key, in the locale of this provider
+     */
+    public function forDomain(string $dirname, string $domain): array
+    {
+        $this->populate();
+
+        $prefix = $dirname . "\0" . $domain . "\0";
+        $length = strlen($prefix);
+        $texts  = [];
+        foreach ($this->map ?? [] as $mapKey => $value) {
+            if (str_starts_with($mapKey, $prefix)) {
+                $texts[substr($mapKey, $length)] = $value;
+            }
+        }
+
+        return $texts;
+    }
+
     public function isEmpty(): bool
     {
         $this->populate();
