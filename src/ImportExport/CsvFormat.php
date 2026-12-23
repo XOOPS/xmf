@@ -31,6 +31,10 @@ final readonly class CsvFormat implements FormatInterface
 
     public function read(string $input): \Generator
     {
+        // Before parsing: behind a byte order mark, the quotes of the first name would become part of it.
+        if (str_starts_with($input, "\u{FEFF}")) {
+            $input = substr($input, strlen("\u{FEFF}"));
+        }
         if ('' === trim($input)) {
             return;
         }

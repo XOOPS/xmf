@@ -30,6 +30,18 @@ final class FormatTest extends TestCase
         iterator_to_array((new CsvFormat())->read("name,name\nfirst,last\n"));
     }
 
+    public function testCsvIgnoresAByteOrderMarkBeforeQuotedAndPlainNames(): void
+    {
+        $format = new CsvFormat();
+        foreach (["\"Full name\",age\nAnn,7\n", "Full name,age\nAnn,7\n"] as $csv) {
+            self::assertSame(
+                [['Full name' => 'Ann', 'age' => '7']],
+                iterator_to_array($format->read("\u{FEFF}" . $csv), false),
+            );
+        }
+        self::assertSame([], iterator_to_array($format->read("\u{FEFF}"), false), 'an empty file with a mark');
+    }
+
     public function testCsvNeutralizesFormulasByDefaultAndKeepsNumbers(): void
     {
         $csv = (new CsvFormat())->write([

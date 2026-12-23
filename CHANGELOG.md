@@ -5,6 +5,7 @@
 ### Bug Fixes
 
 * `Permissions\PermissionPage` counts the changed rights of single users in its message. When only those had changed, it reported "0 permission changes saved", although they were saved.
+* `ImportExport\CsvFormat::read()` reads a file with a byte order mark whose first column name is in quotes. The quotes became part of the name.
 
 ## [1.6.0] - 2026-12-22
 
