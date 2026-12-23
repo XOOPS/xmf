@@ -128,8 +128,7 @@ final class ReviewFixesTest extends TestCase
     #[RunInSeparateProcess]
     public function testTimestampsAreShownInTheTimeZoneOfTheVisitor(): void
     {
-        // The conversion of XOOPS 2.7 and 2.8, for a visitor at UTC-5 and a server at UTC.
-        eval('function xoops_getUserTimestamp($time) { return (int) $time + (-5 - $GLOBALS["xoopsConfig"]["server_TZ"]) * 3600; }');
+        require __DIR__ . '/Presentation/fixtures/user-timestamp.php';
         date_default_timezone_set('UTC');
         $GLOBALS['xoopsConfig'] = ['server_TZ' => 0];
         $time = gmmktime(2, 30, 0, 12, 24, 2026);

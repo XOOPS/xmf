@@ -33,7 +33,7 @@ final readonly class DateFormatter implements FormatterInterface
                 if ($isTimestamp && is_array($config) && isset($config['server_TZ']) && \function_exists('xoops_getUserTimestamp')) {
                     $local = \xoops_getUserTimestamp((int) $value);
 
-                    return Cell::text(date($this->format, is_int($local) ? $local : (int) $value));
+                    return Cell::text(date($this->format, is_numeric($local) ? (int) $local : (int) $value));
                 }
 
                 return Cell::text($date->format($this->format));
