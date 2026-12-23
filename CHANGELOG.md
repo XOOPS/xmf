@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+* `I18n\Xoops\Catalog\DbOverrideProvider::forDomain()` returns all overrides of one language file. The XOOPS core needs them before it defines the constants of that file.
+
 ### Bug Fixes
 
 * `Presentation\Column::date()` shows a timestamp in the time zone of the visitor, as `formatTimestamp()` does. It used UTC, so a time late in the evening could get the wrong day. Dates written as text are not changed.
