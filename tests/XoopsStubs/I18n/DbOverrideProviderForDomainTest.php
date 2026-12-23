@@ -7,6 +7,16 @@ namespace Xmf\Tests\XoopsStubs\I18n;
 use PHPUnit\Framework\TestCase;
 use Xmf\I18n\Xoops\Catalog\DbOverrideProvider;
 
+/**
+ * The overrides of one language file, read from the cache of the provider.
+ *
+ * @category  Xmf\I18n\Xoops\Catalog
+ * @package   Xmf
+ * @author    XOOPS Development Team
+ * @copyright 2000-2026 XOOPS Project (https://xoops.org)
+ * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
+ * @link      https://xoops.org
+ */
 final class DbOverrideProviderForDomainTest extends TestCase
 {
     private string $cacheDir;
@@ -14,7 +24,7 @@ final class DbOverrideProviderForDomainTest extends TestCase
     protected function setUp(): void
     {
         $this->cacheDir = sys_get_temp_dir() . '/xmf_overrides_' . bin2hex(random_bytes(6));
-        mkdir($this->cacheDir);
+        self::assertTrue(mkdir($this->cacheDir));
         $rows = [
             "system\0blocks\0_MB_SYSTEM_LPASS" => 'Lost?',
             "system\0blocks\0_MB_SYSTEM_RNOW"  => 'Join us',
@@ -23,7 +33,7 @@ final class DbOverrideProviderForDomainTest extends TestCase
             "\0global\0_USERNAME"              => 'Member name',
             "blocks\0global\0_X"               => 'Other module',
         ];
-        file_put_contents($this->cacheDir . '/overrides.fr.php', '<?php return ' . var_export($rows, true) . ';');
+        self::assertNotFalse(file_put_contents($this->cacheDir . '/overrides.fr.php', '<?php return ' . var_export($rows, true) . ';'));
     }
 
     protected function tearDown(): void
