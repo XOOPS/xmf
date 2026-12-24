@@ -138,6 +138,33 @@ final class LanguageFallbackTest extends TestCase
         }
     }
 
+    /** The core loads the file if it can read arrays; unsafe names never reach it. */
+    #[RunInSeparateProcess]
+    public function testACoreThatReadsArraysLoadsTheFile(): void
+    {
+        $base = sys_get_temp_dir() . '/xmf-language-' . bin2hex(random_bytes(6));
+        mkdir($base . '/class/language', 0700, true);
+        file_put_contents($base . '/class/language/LanguageCatalogs.php', '<?php');
+        $GLOBALS['xmfLanguageCalls'] = [];
+        eval('function xoops_loadLanguage($name, $domain = "", $language = null) {'
+            . ' $GLOBALS["xmfLanguageCalls"][] = [$name, $domain, $language]; return "main" === $name; }');
+        try {
+            define('XOOPS_ROOT_PATH', $base);
+
+            self::assertTrue(Language::load('main', 'news', 'german'));
+            self::assertFalse(Language::load('missing', null, 'german'));
+            self::assertFalse(Language::load("main\n", 'news', 'german'));
+            self::assertFalse(Language::load('main', '../news', 'german'));
+            self::assertSame([['main', 'news', 'german'], ['missing', '', 'german']], $GLOBALS['xmfLanguageCalls']);
+        } finally {
+            unset($GLOBALS['xmfLanguageCalls']);
+            unlink($base . '/class/language/LanguageCatalogs.php');
+            rmdir($base . '/class/language');
+            rmdir($base . '/class');
+            rmdir($base);
+        }
+    }
+
     /** A link to a folder is removed with rmdir() on Windows, with unlink() elsewhere. */
     private static function removeLink(string $link): void
     {

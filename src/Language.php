@@ -45,6 +45,10 @@ class Language
     /**
      * load - load a language file
      *
+     * XOOPS 2.8.0 and later load it with xoops_loadLanguage(), which also reads files that
+     * return an array, applies the text replacements of the site, and fills missing texts
+     * from English.
+     *
      * @param string $name     name of the language file
      * @param string $domain   domain or module supplying language file
      * @param string $language language folder name
@@ -65,6 +69,12 @@ class Language
             return false;
         }
         $files = self::resolveFiles($name, $domain, $language);
+        if (null === $files) {
+            return false;
+        }
+        if (function_exists('xoops_loadLanguage') && is_file(\XOOPS_ROOT_PATH . '/class/language/LanguageCatalogs.php')) {
+            return false !== \xoops_loadLanguage($name, (string) $domain, $language);
+        }
         foreach ($files as $file) {
             if (static::loadFile($file)) {
                 return true;
@@ -82,7 +92,7 @@ class Language
      * @param mixed $name
      * @param mixed $domain
      * @param mixed $language
-     * @return list<string>
+     * @return list<string>|null null refuses the request
      */
     private static function resolveFiles($name, $domain, $language)
     {
@@ -90,14 +100,17 @@ class Language
             $domain = '';
         }
         if (!is_string($name) || !is_string($language) || !is_string($domain) || !defined('XOOPS_ROOT_PATH')) {
-            return [];
+            return null;
         }
         $path = \XOOPS_ROOT_PATH . '/' . (('' === $domain || '0' === $domain || 'global' === $domain) ? ''
             : "modules/{$domain}/") . 'language';
         if (preg_match('/[[:cntrl:]]/', $path . $language . $name) || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
-            return [];
+            return null;
         }
         $files = [];
+        if (!is_dir($path)) {
+            return $files;
+        }
         foreach ([$language, 'english'] as $index => $locale) {
             try {
                 $relative = str_replace('\\', '/', "{$locale}/{$name}.php");
@@ -114,7 +127,7 @@ class Language
                 $files[] = PathGuard::resolve($path, $relative);
             } catch (PathException $e) {
                 if (0 === $index) {
-                    return [];
+                    return null;
                 }
             }
         }
