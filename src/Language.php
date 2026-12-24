@@ -68,11 +68,13 @@ class Language
             trigger_error('XOOPS_ROOT_PATH is not defined', E_USER_WARNING);
             return false;
         }
-        $files = self::resolveFiles($name, $domain, $language);
+        $linkedOut = false;
+        $files = self::resolveFiles($name, $domain, $language, $linkedOut);
         if (null === $files) {
             return false;
         }
-        if (function_exists('xoops_loadLanguage') && is_file(\XOOPS_ROOT_PATH . '/class/language/LanguageCatalogs.php')) {
+        // The core follows links. If one leads out of the folder, only the checked files are used.
+        if (!$linkedOut && function_exists('xoops_loadLanguage') && is_file(\XOOPS_ROOT_PATH . '/class/language/LanguageCatalogs.php')) {
             return false !== \xoops_loadLanguage($name, (string) $domain, $language);
         }
         foreach ($files as $file) {
@@ -92,9 +94,10 @@ class Language
      * @param mixed $name
      * @param mixed $domain
      * @param mixed $language
+     * @param bool  $linkedOut set to true if a link leads out of the language folder or of XOOPS
      * @return list<string>|null null refuses the request
      */
-    private static function resolveFiles($name, $domain, $language)
+    private static function resolveFiles($name, $domain, $language, bool &$linkedOut)
     {
         if (null === $domain || false === $domain) {
             $domain = '';
@@ -107,10 +110,17 @@ class Language
         if (preg_match('/[[:cntrl:]]/', $path . $language . $name) || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
             return null;
         }
+        try {
+            PathGuard::canonicalize(str_replace('\\', '/', "{$language}/{$name}.php"));
+        } catch (PathException $e) {
+            return null;
+        }
         $files = [];
         if (!is_dir($path)) {
             return $files;
         }
+        $root = rtrim((string) realpath(\XOOPS_ROOT_PATH), '/\\') . DIRECTORY_SEPARATOR;
+        $linkedOut = !str_starts_with((string) realpath($path), $root);
         foreach ([$language, 'english'] as $index => $locale) {
             try {
                 $relative = str_replace('\\', '/', "{$locale}/{$name}.php");
@@ -129,6 +139,7 @@ class Language
                 if (0 === $index) {
                     return null;
                 }
+                $linkedOut = true;
             }
         }
 
