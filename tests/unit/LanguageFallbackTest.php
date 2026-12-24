@@ -138,6 +138,80 @@ final class LanguageFallbackTest extends TestCase
         }
     }
 
+    /** The core is asked to load the file if it can read arrays; unsafe names never reach it. */
+    #[RunInSeparateProcess]
+    public function testACoreThatReadsArraysIsAskedToLoadTheFile(): void
+    {
+        $base = sys_get_temp_dir() . '/xmf-language-' . bin2hex(random_bytes(6));
+        mkdir($base . '/class/language', 0700, true);
+        $core = $base . '/class/language/LanguageCatalogs.php';
+        file_put_contents($core, '<?php function xoops_loadLanguage($name, $domain = "", $language = null) {'
+            . ' $GLOBALS["xmfLanguageCalls"][] = [$name, $domain, $language]; return "main" === $name; }');
+        $GLOBALS['xmfLanguageCalls'] = [];
+        require_once $core;
+        try {
+            define('XOOPS_ROOT_PATH', $base);
+
+            self::assertTrue(Language::load('main', 'news', 'german'));
+            self::assertFalse(Language::load('missing', null, 'german'));
+            self::assertFalse(Language::load("main\n", 'news', 'german'));
+            self::assertFalse(Language::load('main', '../news', 'german'));
+            self::assertFalse(Language::load('../main', 'news', 'german'), 'the module has no language folder');
+            self::assertFalse(Language::load('main', 'news', '..\\german'));
+            self::assertSame([['main', 'news', 'german'], ['missing', '', 'german']], $GLOBALS['xmfLanguageCalls']);
+        } finally {
+            unset($GLOBALS['xmfLanguageCalls']);
+            unlink($base . '/class/language/LanguageCatalogs.php');
+            rmdir($base . '/class/language');
+            rmdir($base . '/class');
+            rmdir($base);
+        }
+    }
+
+    /** The core would follow the link, so it is not asked. */
+    #[RunInSeparateProcess]
+    public function testTheCoreIsNotAskedIfTheFallbackLinksOutOfTheFolder(): void
+    {
+        $base = sys_get_temp_dir() . '/xmf-language-' . bin2hex(random_bytes(6));
+        mkdir($base . '/root/class/language', 0700, true);
+        mkdir($base . '/root/language/french', 0700, true);
+        mkdir($base . '/outside', 0700);
+        $core = $base . '/root/class/language/LanguageCatalogs.php';
+        file_put_contents($core, '<?php function xoops_loadLanguage() { ++$GLOBALS["xmfLanguageCalls"]; return true; }');
+        file_put_contents($base . '/root/language/french/linked.php', "<?php\ndefine('XMF_TEST_FRENCH_ONLY', true);\n");
+        file_put_contents($base . '/outside/linked.php', '<?php');
+        $GLOBALS['xmfLanguageCalls'] = 0;
+        require_once $core;
+        $link = $base . '/root/language/english';
+        try {
+            set_error_handler(static fn (): bool => true);
+            try {
+                $linked = function_exists('symlink') && symlink($base . '/outside', $link);
+            } finally {
+                restore_error_handler();
+            }
+            if (!$linked) {
+                self::markTestSkipped('symlink() is not available');
+            }
+            define('XOOPS_ROOT_PATH', $base . '/root');
+
+            self::assertTrue(Language::load('linked', '', 'french'));
+            self::assertTrue(defined('XMF_TEST_FRENCH_ONLY'));
+            self::assertSame(0, $GLOBALS['xmfLanguageCalls']);
+        } finally {
+            unset($GLOBALS['xmfLanguageCalls']);
+            if (is_link($link)) {
+                self::removeLink($link);
+            }
+            unlink($base . '/root/class/language/LanguageCatalogs.php');
+            unlink($base . '/root/language/french/linked.php');
+            unlink($base . '/outside/linked.php');
+            foreach (['/root/class/language', '/root/class', '/root/language/french', '/root/language', '/root', '/outside', ''] as $folder) {
+                rmdir($base . $folder);
+            }
+        }
+    }
+
     /** A link to a folder is removed with rmdir() on Windows, with unlink() elsewhere. */
     private static function removeLink(string $link): void
     {

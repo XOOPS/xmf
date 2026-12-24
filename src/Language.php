@@ -45,6 +45,10 @@ class Language
     /**
      * load - load a language file
      *
+     * XOOPS 2.8.0 and later load it with xoops_loadLanguage(), which also reads files that
+     * return an array, applies the text replacements of the site, and fills missing texts
+     * from English.
+     *
      * @param string $name     name of the language file
      * @param string $domain   domain or module supplying language file
      * @param string $language language folder name
@@ -64,7 +68,15 @@ class Language
             trigger_error('XOOPS_ROOT_PATH is not defined', E_USER_WARNING);
             return false;
         }
-        $files = self::resolveFiles($name, $domain, $language);
+        $linkedOut = false;
+        $files = self::resolveFiles($name, $domain, $language, $linkedOut);
+        if (null === $files) {
+            return false;
+        }
+        // The core follows links. If one leads out of the folder, only the checked files are used.
+        if (!$linkedOut && function_exists('xoops_loadLanguage') && is_file(\XOOPS_ROOT_PATH . '/class/language/LanguageCatalogs.php')) {
+            return false !== \xoops_loadLanguage($name, (string) $domain, $language);
+        }
         foreach ($files as $file) {
             if (static::loadFile($file)) {
                 return true;
@@ -82,22 +94,33 @@ class Language
      * @param mixed $name
      * @param mixed $domain
      * @param mixed $language
-     * @return list<string>
+     * @param bool  $linkedOut set to true if a link leads out of the language folder or of XOOPS
+     * @return list<string>|null null refuses the request
      */
-    private static function resolveFiles($name, $domain, $language)
+    private static function resolveFiles($name, $domain, $language, bool &$linkedOut)
     {
         if (null === $domain || false === $domain) {
             $domain = '';
         }
         if (!is_string($name) || !is_string($language) || !is_string($domain) || !defined('XOOPS_ROOT_PATH')) {
-            return [];
+            return null;
         }
         $path = \XOOPS_ROOT_PATH . '/' . (('' === $domain || '0' === $domain || 'global' === $domain) ? ''
             : "modules/{$domain}/") . 'language';
         if (preg_match('/[[:cntrl:]]/', $path . $language . $name) || str_contains($domain, '..') || str_contains($domain, '/') || str_contains($domain, '\\')) {
-            return [];
+            return null;
+        }
+        try {
+            PathGuard::canonicalize(str_replace('\\', '/', "{$language}/{$name}.php"));
+        } catch (PathException $e) {
+            return null;
         }
         $files = [];
+        if (!is_dir($path)) {
+            return $files;
+        }
+        $root = rtrim((string) realpath(\XOOPS_ROOT_PATH), '/\\') . DIRECTORY_SEPARATOR;
+        $linkedOut = !str_starts_with((string) realpath($path), $root);
         foreach ([$language, 'english'] as $index => $locale) {
             try {
                 $relative = str_replace('\\', '/', "{$locale}/{$name}.php");
@@ -114,8 +137,9 @@ class Language
                 $files[] = PathGuard::resolve($path, $relative);
             } catch (PathException $e) {
                 if (0 === $index) {
-                    return [];
+                    return null;
                 }
+                $linkedOut = true;
             }
         }
 
