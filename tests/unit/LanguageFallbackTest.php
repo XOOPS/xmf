@@ -148,7 +148,7 @@ final class LanguageFallbackTest extends TestCase
         file_put_contents($core, '<?php function xoops_loadLanguage($name, $domain = "", $language = null) {'
             . ' $GLOBALS["xmfLanguageCalls"][] = [$name, $domain, $language]; return "main" === $name; }');
         $GLOBALS['xmfLanguageCalls'] = [];
-        require $core;
+        require_once $core;
         try {
             define('XOOPS_ROOT_PATH', $base);
 
@@ -181,7 +181,7 @@ final class LanguageFallbackTest extends TestCase
         file_put_contents($base . '/root/language/french/linked.php', "<?php\ndefine('XMF_TEST_FRENCH_ONLY', true);\n");
         file_put_contents($base . '/outside/linked.php', '<?php');
         $GLOBALS['xmfLanguageCalls'] = 0;
-        require $core;
+        require_once $core;
         $link = $base . '/root/language/english';
         try {
             set_error_handler(static fn (): bool => true);
