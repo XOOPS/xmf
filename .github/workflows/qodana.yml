@@ -6,14 +6,19 @@ on:
     branches:
       - master
 
+permissions: {}
+
 jobs:
   qodana:
     runs-on: ubuntu-latest
     if: github.repository == 'XOOPS/xmf'
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
       checks: write
+    # A step condition cannot read secrets, but it can read the environment of the job.
+    env:
+      QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,7 +26,5 @@ jobs:
           fetch-depth: 0
 
       - name: Qodana Scan
-        if: secrets.QODANA_TOKEN != ''
+        if: env.QODANA_TOKEN != ''
         uses: JetBrains/qodana-action@ebc36052f1e11cb3d0c02c2de950d70d538d9e30 # v2026.3.2
-        env:
-          QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
