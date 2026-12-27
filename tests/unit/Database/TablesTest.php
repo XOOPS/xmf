@@ -415,6 +415,37 @@ class TablesTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($expected, $tables->callQuoteDefaultClause($default, $type));
     }
 
+    /** What MySQL 8.4.10 and MariaDB 10.6.22 report for the same column. */
+    public static function reportedDefaultProvider(): array
+    {
+        return array(
+            'text' => array('varchar(30)', 'new', "'new'", " DEFAULT 'new' "),
+            'no default' => array('varchar(30)', null, 'NULL', ''),
+            'the text NULL' => array('varchar(30)', 'NULL', "'NULL'", " DEFAULT 'NULL' "),
+            'quote' => array('varchar(30)', "O'Reilly", "'O''Reilly'", " DEFAULT 'O''Reilly' "),
+            'quotes around' => array('varchar(30)', "'q'", "'''q'''", " DEFAULT '''q''' "),
+            'empty text' => array('varchar(30)', '', "''", " DEFAULT '' "),
+            'new line' => array('varchar(9)', "\n", "'\\n'", " DEFAULT '\n' "),
+            'backslash' => array('varchar(30)', 'a\\b', "'a\\\\b'", " DEFAULT 'a\\\\b' "),
+            'number' => array('int', '-1', '-1', " DEFAULT '-1' "),
+            'date' => array('date', '2026-01-01', "'2026-01-01'", " DEFAULT '2026-01-01' "),
+            'function' => array('datetime', 'CURRENT_TIMESTAMP', 'current_timestamp()', ' DEFAULT CURRENT_TIMESTAMP '),
+            'text like a function' => array('varchar(40)', 'current_timestamp()', "'current_timestamp()'", " DEFAULT 'current_timestamp()' "),
+            'bit' => array('bit(3)', "b'101'", "b'101'", " DEFAULT b'101' "),
+        );
+    }
+
+    #[DataProvider('reportedDefaultProvider')]
+    public function testDefaultsAreTheSameOnMySqlAndMariaDb(string $type, ?string $mysql, ?string $mariadb, string $expected)
+    {
+        $plain  = new \ReflectionMethod(Tables::class, 'plainDefault');
+        $tables = new TestableTables();
+
+        foreach (array('8.4.10' => $mysql, '10.1.48-MariaDB' => $mysql, '10.6.22-MariaDB' => $mariadb, '5.5.5-10.11.6-MariaDB-log' => $mariadb) as $version => $reported) {
+            $this->assertSame($expected, $tables->callQuoteDefaultClause($plain->invoke($tables, $reported, (string) $version), $type), (string) $version);
+        }
+    }
+
     public function testGetTableLoadsColumnsAndIndexes()
     {
         $tables = new CannedTables(array(

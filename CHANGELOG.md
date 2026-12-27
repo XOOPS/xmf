@@ -5,6 +5,12 @@
 ### Changed
 
 * `Language::load()`, which the module helper uses, loads language files with `xoops_loadLanguage()` on XOOPS 2.8.0 and later. Modules then get the texts of files that return an array, the text replacements of the site, and English for missing texts.
+* The permission page and the permission matrix have dark colors when the theme sets `color-scheme: dark`. A module that wants the light colors sets `color-scheme: light` on the element around them.
+
+### Bug Fixes
+
+* `Database\Tables` reads default values correctly on MariaDB 10.2.7 and later. A copied table got `'new'` with its quotes as the default, and the text `NULL` where the original had no default.
+* `Database\Tables` keeps the default of a `bit` column, and copies a column with `DEFAULT CURRENT_TIMESTAMP` on MySQL 8.
 
 ## [1.6.2] - 2026-12-23
 
