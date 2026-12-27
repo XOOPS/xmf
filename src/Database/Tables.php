@@ -67,6 +67,11 @@ class Tables
     protected $lastErrNo;
 
     /**
+     * @var bool whether a backslash is an ordinary character on this connection (SQL mode NO_BACKSLASH_ESCAPES)
+     */
+    private $backslashIsPlain = false;
+
+    /**
      * Constructor
      *
      */
@@ -931,8 +936,12 @@ class Tables
             return ' DEFAULT ' . $default . ' ';
         }
 
-        // surround default with quotes — escape embedded backslashes and single quotes for valid DDL
-        return " DEFAULT '" . str_replace(array('\\', "'"), array('\\\\', "''"), $default) . "' ";
+        // surround default with quotes — escape embedded single quotes, and backslashes where the server reads them as escapes
+        if (!$this->backslashIsPlain) {
+            $default = str_replace('\\', '\\\\', $default);
+        }
+
+        return " DEFAULT '" . str_replace("'", "''", $default) . "' ";
     }
 
     /**
@@ -1006,7 +1015,7 @@ class Tables
         $tableDef['options'] = 'ENGINE=' . $tableSchema['ENGINE'] . ' '
             . 'DEFAULT CHARSET=' . $tableSchema['CHARACTER_SET_NAME'];
 
-        $sql  = 'SELECT c.*, VERSION() AS SERVER_VERSION ';
+        $sql  = 'SELECT c.*, VERSION() AS SERVER_VERSION, @@SESSION.sql_mode AS SERVER_SQL_MODE ';
         $sql .= ' FROM `INFORMATION_SCHEMA`.`COLUMNS` c ';
         $sql .= ' WHERE TABLE_SCHEMA = ' . $this->db->quote($this->databaseName) . ' ';
         $sql .= ' AND TABLE_NAME = ' . $this->db->quote($this->name($table)) . ' ';
@@ -1018,6 +1027,8 @@ class Tables
         }
 
         while ($column = $this->fetch($result)) {
+            $sqlMode = $column['SERVER_SQL_MODE'] ?? null;
+            $this->backslashIsPlain = is_string($sqlMode) && strpos($sqlMode, 'NO_BACKSLASH_ESCAPES') !== false;
             $attributes = ' ' . $column['COLUMN_TYPE'] . ' '
                 . (($column['IS_NULLABLE'] === 'NO') ? ' NOT NULL ' : '')
                 . $this->quoteDefaultClause(

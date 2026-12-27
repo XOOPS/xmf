@@ -446,6 +446,15 @@ class TablesTest extends \PHPUnit\Framework\TestCase
         }
     }
 
+    public function testBackslashIsNotDoubledWhenTheServerReadsItAsPlainText()
+    {
+        $tables = new TestableTables();
+        $this->assertSame(" DEFAULT 'a\\\\b' ", $tables->callQuoteDefaultClause('a\\b'));
+
+        (new \ReflectionProperty(Tables::class, 'backslashIsPlain'))->setValue($tables, true);
+        $this->assertSame(" DEFAULT 'a\\b' ", $tables->callQuoteDefaultClause('a\\b'));
+    }
+
     public function testGetTableLoadsColumnsAndIndexes()
     {
         $tables = new CannedTables(array(
