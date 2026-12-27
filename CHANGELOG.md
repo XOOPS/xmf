@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-27
+
 ### Changed
 
 * `Language::load()`, which the module helper uses, loads language files with `xoops_loadLanguage()` on XOOPS 2.8.0 and later. Modules then get the texts of files that return an array, the text replacements of the site, and English for missing texts.
