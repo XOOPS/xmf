@@ -1021,7 +1021,10 @@ class Tables
             $attributes = ' ' . $column['COLUMN_TYPE'] . ' '
                 . (($column['IS_NULLABLE'] === 'NO') ? ' NOT NULL ' : '')
                 . $this->quoteDefaultClause(
-                    $this->plainDefault($column['COLUMN_DEFAULT'], $column['SERVER_VERSION'] ?? ''),
+                    $this->plainDefault(
+                        is_scalar($column['COLUMN_DEFAULT']) ? (string) $column['COLUMN_DEFAULT'] : null,
+                        is_string($column['SERVER_VERSION'] ?? null) ? $column['SERVER_VERSION'] : ''
+                    ),
                     is_string($column['COLUMN_TYPE']) ? $column['COLUMN_TYPE'] : null
                 )
                 //. $column['EXTRA'];

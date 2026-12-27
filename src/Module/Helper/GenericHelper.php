@@ -126,7 +126,9 @@ abstract class GenericHelper extends AbstractHelper
             $this->addLog("ERROR :: Handler '{$name}' does not exist");
         } else {
             $this->addLog("Getting handler '{$name}'");
-            $ret = $this->handlers[$name];
+            /** @var \XoopsObjectHandler|\XoopsPersistableObjectHandler $handler */
+            $handler = $this->handlers[$name];
+            $ret = $handler;
         }
 
         return $ret;
