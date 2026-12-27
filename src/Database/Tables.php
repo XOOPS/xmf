@@ -67,6 +67,11 @@ class Tables
     protected $lastErrNo;
 
     /**
+     * @var bool whether a backslash is an ordinary character on this connection (SQL mode NO_BACKSLASH_ESCAPES)
+     */
+    private $backslashIsPlain = false;
+
+    /**
      * Constructor
      *
      */
@@ -926,8 +931,54 @@ class Tables
             return ' DEFAULT CURRENT_TIMESTAMP' . $precision . ' ';
         }
 
-        // surround default with quotes — escape embedded single quotes for valid DDL
+        // a bit value is an expression, not a text
+        if ($columnType !== null && preg_match('/^bit\b/i', $columnType) === 1 && preg_match("/^b'[01]+'\z/", $default) === 1) {
+            return ' DEFAULT ' . $default . ' ';
+        }
+
+        // surround default with quotes — escape embedded single quotes, and backslashes where the server reads them as escapes
+        if (!$this->backslashIsPlain) {
+            $default = str_replace('\\', '\\\\', $default);
+        }
+
         return " DEFAULT '" . str_replace("'", "''", $default) . "' ";
+    }
+
+    /**
+     * The default value of a column as MySQL reports it.
+     *
+     * MariaDB 10.2.7 and later report an SQL expression: a text comes with its quotes,
+     * and a column without a default has the word NULL.
+     *
+     * @param string|null $default       COLUMN_DEFAULT of the information schema
+     * @param string      $serverVersion result of VERSION()
+     *
+     * @return string|null null when the column has no default, or the default NULL
+     */
+    private function plainDefault($default, $serverVersion)
+    {
+        if (
+            null === $default
+            || preg_match('/(\d+\.\d+\.\d+)-MariaDB/i', $serverVersion, $version) !== 1
+            || version_compare($version[1], '10.2.7', '<')
+        ) {
+            return $default;
+        }
+        if ('NULL' === $default) {
+            return null;
+        }
+        if (preg_match("/^'(.*)'\z/s", $default, $text) !== 1) {
+            return $default;
+        }
+        $escaped = array('0' => "\0", 'n' => "\n", 'r' => "\r", 't' => "\t", 'b' => "\x08", 'Z' => "\x1a");
+
+        return (string) preg_replace_callback(
+            "/''|\\\\(.)/s",
+            static function (array $found) use ($escaped) {
+                return isset($found[1]) ? (isset($escaped[$found[1]]) ? $escaped[$found[1]] : $found[1]) : "'";
+            },
+            $text[1]
+        );
     }
 
     /**
@@ -964,8 +1015,8 @@ class Tables
         $tableDef['options'] = 'ENGINE=' . $tableSchema['ENGINE'] . ' '
             . 'DEFAULT CHARSET=' . $tableSchema['CHARACTER_SET_NAME'];
 
-        $sql  = 'SELECT * ';
-        $sql .= ' FROM `INFORMATION_SCHEMA`.`COLUMNS` ';
+        $sql  = 'SELECT c.*, VERSION() AS SERVER_VERSION, @@SESSION.sql_mode AS SERVER_SQL_MODE ';
+        $sql .= ' FROM `INFORMATION_SCHEMA`.`COLUMNS` c ';
         $sql .= ' WHERE TABLE_SCHEMA = ' . $this->db->quote($this->databaseName) . ' ';
         $sql .= ' AND TABLE_NAME = ' . $this->db->quote($this->name($table)) . ' ';
         $sql .= ' ORDER BY `ORDINAL_POSITION` ';
@@ -976,14 +1027,19 @@ class Tables
         }
 
         while ($column = $this->fetch($result)) {
+            $sqlMode = $column['SERVER_SQL_MODE'] ?? null;
+            $this->backslashIsPlain = is_string($sqlMode) && strpos($sqlMode, 'NO_BACKSLASH_ESCAPES') !== false;
             $attributes = ' ' . $column['COLUMN_TYPE'] . ' '
                 . (($column['IS_NULLABLE'] === 'NO') ? ' NOT NULL ' : '')
                 . $this->quoteDefaultClause(
-                    $column['COLUMN_DEFAULT'],
+                    $this->plainDefault(
+                        is_scalar($column['COLUMN_DEFAULT']) ? (string) $column['COLUMN_DEFAULT'] : null,
+                        is_string($column['SERVER_VERSION'] ?? null) ? $column['SERVER_VERSION'] : ''
+                    ),
                     is_string($column['COLUMN_TYPE']) ? $column['COLUMN_TYPE'] : null
                 )
                 //. $column['EXTRA'];
-                . str_replace('DEFAULT_GENERATED ', '', $column['EXTRA']);
+                . trim(str_replace('DEFAULT_GENERATED', '', $column['EXTRA']));
 
             $columnDef = array(
                 'name' => $column['COLUMN_NAME'],

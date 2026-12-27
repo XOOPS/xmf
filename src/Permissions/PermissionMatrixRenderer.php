@@ -152,20 +152,22 @@ final class PermissionMatrixRenderer
 
         return <<<'HTML'
 <style>
-.xmf-permission-matrix-wrap{border:1px solid #d8dde3;border-radius:6px;background:#fff;overflow-x:auto;margin-block-end:12px}
+.xmf-permission-matrix-wrap{--pm-border:#d8dde3;--pm-surface:#fff;--pm-subtle:#f6f7f9;--pm-text:#1f2937;--pm-head:#2f3540;--pm-deny:#9f1239;border:1px solid var(--pm-border);border-radius:6px;background:var(--pm-surface);overflow-x:auto;margin-block-end:12px}
 table.xmf-permission-matrix{border:0;border-collapse:collapse;margin:0;width:100%}
-table.xmf-permission-matrix th,table.xmf-permission-matrix td{border:0;border-block-end:1px solid #d8dde3;padding:10px 12px;text-align:center;vertical-align:middle}
-table.xmf-permission-matrix thead th{background:#2f3540;color:#fff;font-size:11px;font-weight:700;text-transform:uppercase}
+table.xmf-permission-matrix th,table.xmf-permission-matrix td{border:0;border-block-end:1px solid var(--pm-border);padding:10px 12px;text-align:center;vertical-align:middle}
+table.xmf-permission-matrix thead th{background:var(--pm-head);color:#fff;font-size:11px;font-weight:700;text-transform:uppercase}
 table.xmf-permission-matrix thead th:first-child,table.xmf-permission-matrix tbody th{min-width:12rem;text-align:start}
-table.xmf-permission-matrix tbody th{background:#f6f7f9;color:#1f2937;font-size:13px;font-weight:600}
-table.xmf-permission-matrix tbody td{background:#fff;color:#1f2937}
+table.xmf-permission-matrix tbody th{background:var(--pm-subtle);color:var(--pm-text);font-size:13px;font-weight:600}
+table.xmf-permission-matrix tbody td{background:var(--pm-surface);color:var(--pm-text)}
 .xmf-permission-matrix label{align-items:center;display:inline-flex;gap:8px;justify-content:center}
 .xmf-permission-matrix input[type=checkbox]{block-size:18px;inline-size:18px;margin:0}
 .xmf-permission-matrix input[disabled]{cursor:not-allowed}
 .xmf-permission-matrix input[type=text]{inline-size:100%;max-inline-size:9rem}
-.xmf-permission-matrix__deny{color:#9f1239;font-size:11px;font-weight:700;margin-inline-start:10px;text-transform:uppercase}
+.xmf-permission-matrix__deny{color:var(--pm-deny);font-size:11px;font-weight:700;margin-inline-start:10px;text-transform:uppercase}
 .xmf-permission-matrix__deny input[type=checkbox]{block-size:14px;inline-size:14px}
 .xmf-permission-matrix__sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* The colors follow the color-scheme of the theme. */
+@supports (color:light-dark(#fff,#000)){.xmf-permission-matrix-wrap{--pm-border:light-dark(#d8dde3,#3a4558);--pm-surface:light-dark(#fff,#1a212d);--pm-subtle:light-dark(#f6f7f9,#222b39);--pm-text:light-dark(#1f2937,#e5e9f0);--pm-head:light-dark(#2f3540,#0f1520);--pm-deny:light-dark(#9f1239,#fda4af)}}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
