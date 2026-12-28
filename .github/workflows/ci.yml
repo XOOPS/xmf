@@ -80,6 +80,8 @@ jobs:
         run: composer lint
 
       - name: Run static analysis
+        # Older versions of the analyzer give other notes; this job tests the library with its oldest dependencies.
+        if: matrix.deps != 'lowest'
         run: composer analyse
 
       - name: Run tests
