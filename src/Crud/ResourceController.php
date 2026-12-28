@@ -235,6 +235,9 @@ final class ResourceController
             $name = $field->getName();
             if (array_key_exists($name, $request)) {
                 $data[$name] = $request[$name];
+            } elseif ($field->getType() === 'checkbox') {
+                // A box without a check sends nothing.
+                $data[$name] = 0;
             }
         }
 

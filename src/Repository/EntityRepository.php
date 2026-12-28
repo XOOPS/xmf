@@ -129,8 +129,11 @@ class EntityRepository implements RepositoryInterface
      * Do not use it for columns of the types FLOAT and DOUBLE: a database cannot compare them exactly.
      * A new entity is saved as with save().
      *
+     * @param object $entity a new entity, or one that was read with this repository
+     * @return object the same entity
+     *
      * @throws OptimisticLockException when a column has another value now, or the row is gone
-     * @throws \LogicException         when the entity was not read with this repository
+     * @throws \LogicException         when the entity was not read with this repository, or has another key now
      * @throws \RuntimeException       when the database refuses to save
      */
     public function saveIfUnchanged(object $entity): object
@@ -322,6 +325,10 @@ class EntityRepository implements RepositoryInterface
         $pkValue = $currentRow[$pkCol];
         $table = $this->prefixedTable();
         $snapshot = $this->snapshots[$entity] ?? null;
+        if ($onlyIfUnchanged && ($snapshot[$pkCol] ?? null) !== $pkValue) {
+            // Another key is another row, and nobody has read that one.
+            throw new \LogicException(sprintf('The key of %s was changed.', $entity::class));
+        }
         $dirtyColumns = $this->changedColumns($currentRow, $snapshot);
         unset($dirtyColumns[$pkCol]);
 
@@ -338,8 +345,7 @@ class EntityRepository implements RepositoryInterface
         $sql = sprintf('UPDATE `%s` SET %s WHERE `%s` = %s', $table, implode(', ', $setParts), $pkCol, is_int($pkValue) ? (string) $pkValue : $this->db->quote((string) $pkValue),);
         if ($onlyIfUnchanged && $snapshot !== null) {
             foreach (array_keys($dirtyColumns) as $col) {
-                $old = $snapshot[$col] ?? null;
-                $sql .= sprintf(' AND `%s` %s', $col, $old === null ? 'IS NULL' : '= ' . $this->quoteValue($old));
+                $sql .= ' AND ' . $this->isStill($col, $snapshot[$col] ?? null);
             }
         }
         $this->execOrFail($sql);
@@ -366,6 +372,19 @@ class EntityRepository implements RepositoryInterface
             static fn(mixed $value, string $col): bool => !array_key_exists($col, $snapshot) || $snapshot[$col] != $value,
             ARRAY_FILTER_USE_BOTH,
         );
+    }
+
+    private function isStill(string $col, mixed $old): string
+    {
+        if ($old === null) {
+            return "`{$col}` IS NULL";
+        }
+        // For most columns of MySQL, 'Anna' = 'anna'. Texts are compared exactly, numbers as numbers.
+        if (is_string($old) && !is_numeric($old) && $this->db instanceof \XoopsMySQLDatabase) {
+            return "CAST(`{$col}` AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin = " . $this->quoteValue($old);
+        }
+
+        return "`{$col}` = " . $this->quoteValue($old);
     }
 
     /** The text of the database can hold values of the row, so it is not a part of the message. */

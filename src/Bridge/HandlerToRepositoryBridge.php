@@ -77,11 +77,12 @@ class HandlerToRepositoryBridge extends \XoopsPersistableObjectHandler
         }
 
         // A cast would turn the ULID '01HV8...' into 1, which is the key of another record.
-        if (!is_int($id) && preg_match('/\A\s*-?\d+\s*\z/', (string) $id) !== 1) {
+        $id = filter_var($id, FILTER_VALIDATE_INT);
+        if ($id === false) {
             return false;
         }
 
-        $entity = $this->repository->find((int) $id);
+        $entity = $this->repository->find($id);
 
         return $entity === null ? false : $this->wrap($entity);
     }

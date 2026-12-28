@@ -629,16 +629,26 @@ final class EntityRepositoryTest extends TestCase
         $listeners->addListener(ItemCreatedEvent::class, static function () use (&$sent): void {
             $sent[] = 'event';
         });
-        $repo = new EntityRepository($this->db, EventItem::class, new EventBus($listeners));
+        $db = new class extends \XoopsDatabase {
+            public function exec(string $sql): int|bool
+            {
+                return false;
+            }
+
+            public function errno(): int
+            {
+                return 1406;
+            }
+        };
+        $repo = new EntityRepository($db, EventItem::class, new EventBus($listeners));
         $item = new EventItem();
         $item->recordEvent(new ItemCreatedEvent(1));
-        $this->db->exec('DROP TABLE xoops_event_items');
 
         try {
             $repo->save($item);
             self::fail('A row that was not stored must not look like a saved one.');
         } catch (\RuntimeException $e) {
-            self::assertStringContainsString('event_items', $e->getMessage());
+            self::assertStringContainsString('"event_items" (error 1406)', $e->getMessage());
         }
         self::assertSame([], $sent);
         self::assertSame(0, $item->id);
@@ -701,5 +711,21 @@ final class EntityRepositoryTest extends TestCase
 
         $this->expectException(\LogicException::class);
         $this->createRepo()->saveIfUnchanged($item);
+    }
+
+    public function testAnotherKeyIsAnotherRow(): void
+    {
+        $repo = $this->createRepo();
+        $repo->save($first = new RepoItem());
+        $repo->save($second = new RepoItem());
+        (new \ReflectionProperty($first, 'id'))->setValue($first, $second->id);
+        $first->weight = 9;
+
+        try {
+            $repo->saveIfUnchanged($first);
+            self::fail('The second row would get the changes of the first one.');
+        } catch (\LogicException) {
+            self::assertSame(0, $repo->find($second->id)->weight);
+        }
     }
 }

@@ -13,6 +13,7 @@ use Xmf\Crud\ResourceDefinition;
 use Xmf\Crud\ResourceResult;
 use Xmf\Crud\ResourceService;
 use Xmf\Form\Field\Text;
+use Xmf\Form\Field\Checkbox;
 use Xmf\Form\FormBuilder;
 use Xmf\Repository\RepositoryInterface;
 
@@ -55,6 +56,7 @@ final class ResourceControllerTest extends TestCase
 
         $formBuilder = new FormBuilder('post_form', 'Edit Post', 'post.php');
         $formBuilder->add(new Text('title', 'Title', required: true));
+        $formBuilder->add(new Checkbox('featured', 'Featured'));
 
         $this->controller = new ResourceController($service, $definition, $formBuilder);
     }
@@ -243,5 +245,19 @@ final class ResourceControllerTest extends TestCase
 
         self::assertTrue($result['result']->success);
         // Only 'title' should be in the created entity data (form only has 'title')
+    }
+
+    public function testABoxWithoutACheckIsSaved(): void
+    {
+        $obj = new \XoopsObject();
+        $obj->initVar('post_id', XOBJ_DTYPE_INT, 5);
+        $obj->initVar('title', XOBJ_DTYPE_TXTBOX, 'Old');
+        $obj->initVar('featured', XOBJ_DTYPE_INT, 1);
+        $saved = $this->repository->save($obj);
+
+        $result = $this->controller->dispatch(['op' => 'save', 'id' => $saved->id, 'title' => 'New']);
+
+        self::assertTrue($result['result']->success);
+        self::assertSame(0, $obj->getVar('featured'));
     }
 }

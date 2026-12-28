@@ -57,22 +57,31 @@ final class CapabilityAssignmentStore
      */
     private function addItemColumn(string $table): bool
     {
-        if (!$this->db instanceof \XoopsMySQLDatabase || $this->rows("SHOW COLUMNS FROM `{$table}` LIKE 'item_id'") !== []) {
+        if (!$this->db instanceof \XoopsMySQLDatabase || $this->hasItemColumn($table)) {
             return true;
         }
 
-        // The old unique key would allow one item only.
         $changes = ['ADD COLUMN `item_id` INT UNSIGNED NOT NULL DEFAULT ' . PermissionScope::MODULE_ITEM_ID . ' AFTER `module_id`'];
-        $keys = $this->rows("SHOW INDEX FROM `{$table}` WHERE `Non_unique` = 0 AND `Key_name` <> 'PRIMARY'");
-        // A key has one row for each of its columns.
-        foreach ($keys as ['Key_name' => $key]) {
+        // The old unique key would allow one item only.
+        $keys = [];
+        foreach ($this->rows("SHOW INDEX FROM `{$table}` WHERE `Non_unique` = 0") as ['Key_name' => $key, 'Column_name' => $column]) {
             if (is_string($key)) {
-                $changes[$key] = 'DROP INDEX `' . str_replace('`', '``', $key) . '`';
+                $keys[$key][] = $column;
             }
+        }
+        foreach (array_keys($keys, ['module_id', 'capability_name', 'subject_type', 'subject_id'], true) as $key) {
+            $changes[] = 'DROP INDEX `' . str_replace('`', '``', (string) $key) . '`';
         }
         $changes[] = 'ADD UNIQUE (`module_id`, `item_id`, `capability_name`, `subject_type`, `subject_id`)';
 
-        return $this->db->exec("ALTER TABLE `{$table}` " . implode(', ', $changes)) !== false;
+        // Two visitors can find the old table at the same time: the second change fails, but the column is there.
+        return $this->db->exec("ALTER TABLE `{$table}` " . implode(', ', $changes)) !== false || $this->hasItemColumn($table);
+    }
+
+    /** @phpstan-impure another visitor can change the table */
+    private function hasItemColumn(string $table): bool
+    {
+        return $this->rows("SHOW COLUMNS FROM `{$table}` LIKE 'item_id'") !== [];
     }
 
     /** @return list<array<mixed>> */
