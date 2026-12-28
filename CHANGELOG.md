@@ -1,5 +1,21 @@
 # XMF ChangeLog
 
+## [Unreleased]
+
+### Added
+
+* `Repository\EntityRepository::saveIfUnchanged()` saves only when nobody has changed the same columns since the entity was read. Otherwise it throws an `OptimisticLockException`. Before, the second of two members who pressed the same button at the same time replaced the change of the first one.
+
+### Changed
+
+* `EntityRepository::save()` and `Repository::save()` throw a `RuntimeException` when a row was not stored. Before, nobody noticed it, and the events were sent.
+* `Bridge\HandlerToRepositoryBridge::get()` finds nothing for a key that is no number. Before, it read a ULID as a number and could return another record.
+
+### Bug Fixes
+
+* A checkbox of `Form\FormBuilder` is a checkbox in the form. It was a hidden field, or a list without choices, so nobody could change it.
+* `Permissions\CapabilityAssignmentStore` repairs a table that an XMF 2.0 from before the first alpha has created. Without the repair, members lost the rights of their groups.
+
 ## [2.0.0-alpha1] - 2026-12-28
 
 XMF 2.0 is for XOOPS 4.0 and needs PHP 8.4. XOOPS 2.7 stays on XMF 1.6, XOOPS 2.8 on XMF 1.8. This is an alpha: names and methods can still change.

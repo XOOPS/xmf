@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xmf\Test\Form;
 
 use PHPUnit\Framework\TestCase;
+use Xmf\Form\XoopsFormBridge;
 use Xmf\Form\Field\Checkbox;
 use Xmf\Form\Field\Number;
 use Xmf\Form\Field\Select;
@@ -154,5 +155,20 @@ final class FormBinderTest extends TestCase
         // Entity has defaults set via initVar
         self::assertSame('', $values['title']);
         self::assertSame('draft', $values['status']);
+    }
+
+    public function testACheckboxCanBeChangedByTheUser(): void
+    {
+        $form = new FormBuilder('test', 'Test', 'test.php');
+        $form->add(new Checkbox('published', 'Published', default: true));
+
+        foreach ([FormBinder::toXoopsForm($form), XoopsFormBridge::toXoopsForm($form)] as $xoopsForm) {
+            $box = $xoopsForm->getElements()[0];
+            self::assertInstanceOf(\XoopsFormCheckBox::class, $box);
+            self::assertSame([1], array_keys($box->options));
+            self::assertSame(1, $box->checked);
+        }
+        // A box without a check sends nothing, whatever its default is.
+        self::assertSame(['published' => 0], XoopsFormBridge::extractFormData([], $form));
     }
 }

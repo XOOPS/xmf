@@ -267,6 +267,24 @@ class XoopsFormSelect extends XoopsFormElement
     public function addOption($value, $name = '') {}
 }
 
+class XoopsFormCheckBox extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param mixed $value
+     * @param string $delimeter
+     */
+    public function __construct($caption, $name, $value = null, $delimeter = '&nbsp;') {}
+
+    /**
+     * @param int|string $value
+     * @param string $name
+     * @return void
+     */
+    public function addOption($value, $name = '') {}
+}
+
 class XoopsFormHidden extends XoopsFormElement
 {
     /**

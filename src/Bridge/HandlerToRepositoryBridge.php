@@ -67,13 +67,18 @@ class HandlerToRepositoryBridge extends \XoopsPersistableObjectHandler
     }
 
     /**
-     * @param int|string|null $id
+     * @param int|string|null $id     a number; any other text, such as a ULID, finds nothing
      * @param mixed           $fields ignored — the schema decides the fields
      */
     public function get($id = null, $fields = null): \XoopsObject|false
     {
         if ($id === null) {
             return $this->create();
+        }
+
+        // A cast would turn the ULID '01HV8...' into 1, which is the key of another record.
+        if (!is_int($id) && preg_match('/\A\s*-?\d+\s*\z/', (string) $id) !== 1) {
+            return false;
         }
 
         $entity = $this->repository->find((int) $id);

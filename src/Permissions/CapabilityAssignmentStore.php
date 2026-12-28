@@ -15,6 +15,9 @@ final class CapabilityAssignmentStore
     /** MySQL error number of a missing table. */
     private const NO_SUCH_TABLE = 1146;
 
+    /** MySQL error number of a missing column. */
+    private const NO_SUCH_COLUMN = 1054;
+
     public function __construct(
         private readonly \XoopsDatabase $db,
         private readonly string $tableName = self::TABLE,
@@ -45,7 +48,43 @@ final class CapabilityAssignmentStore
                . 'UNIQUE (`module_id`, `item_id`, `capability_name`, `subject_type`, `subject_id`)'
                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
-        return $this->db->exec($sql) !== false;
+        return $this->db->exec($sql) !== false && $this->addItemColumn($table);
+    }
+
+    /**
+     * Tables that an XMF 2.0 from before the first alpha has created have no item_id. Their rows are
+     * rights for the whole module, which is what the default value says.
+     */
+    private function addItemColumn(string $table): bool
+    {
+        if (!$this->db instanceof \XoopsMySQLDatabase || $this->rows("SHOW COLUMNS FROM `{$table}` LIKE 'item_id'") !== []) {
+            return true;
+        }
+
+        // The old unique key would allow one item only.
+        $changes = ['ADD COLUMN `item_id` INT UNSIGNED NOT NULL DEFAULT ' . PermissionScope::MODULE_ITEM_ID . ' AFTER `module_id`'];
+        $keys = $this->rows("SHOW INDEX FROM `{$table}` WHERE `Non_unique` = 0 AND `Key_name` <> 'PRIMARY'");
+        // A key has one row for each of its columns.
+        foreach ($keys as ['Key_name' => $key]) {
+            if (is_string($key)) {
+                $changes[$key] = 'DROP INDEX `' . str_replace('`', '``', $key) . '`';
+            }
+        }
+        $changes[] = 'ADD UNIQUE (`module_id`, `item_id`, `capability_name`, `subject_type`, `subject_id`)';
+
+        return $this->db->exec("ALTER TABLE `{$table}` " . implode(', ', $changes)) !== false;
+    }
+
+    /** @return list<array<mixed>> */
+    private function rows(string $sql): array
+    {
+        $rows = [];
+        $result = $this->db->query($sql);
+        while ($result !== false && is_array($row = $this->db->fetchArray($result))) {
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**
@@ -90,6 +129,9 @@ final class CapabilityAssignmentStore
                . " FROM `{$table}` WHERE " . $where
                . ' ORDER BY `item_id`, `subject_type`, `subject_id`, `capability_name`';
         $result = $this->db->query($sql);
+        if ($result === false && (int) $this->db->errno() === self::NO_SUCH_COLUMN && $this->ensureSchema()) {
+            $result = $this->db->query($sql);
+        }
         if ($result === false) {
             // No table yet means that nothing was ever stored. Any other failure must
             // not look like "no rows": a stored denial would be ignored.

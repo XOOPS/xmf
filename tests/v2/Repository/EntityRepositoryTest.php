@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xmf\Test\Repository;
 
 use PHPUnit\Framework\TestCase;
+use Xmf\Repository\OptimisticLockException;
 use Xmf\Attribute\Column;
 use Xmf\Attribute\Table;
 use Xmf\Enum\ComparisonOperator;
@@ -617,5 +618,88 @@ final class EntityRepositoryTest extends TestCase
 
         $this->assertInstanceOf(EntityMetadata::class, $meta);
         $this->assertSame('repo_items', $meta->getTableName());
+    }
+
+    // ── The database refuses, or somebody was faster ──
+
+    public function testNothingIsAnnouncedWhenTheDatabaseRefuses(): void
+    {
+        $sent = [];
+        $listeners = new ListenerProvider();
+        $listeners->addListener(ItemCreatedEvent::class, static function () use (&$sent): void {
+            $sent[] = 'event';
+        });
+        $repo = new EntityRepository($this->db, EventItem::class, new EventBus($listeners));
+        $item = new EventItem();
+        $item->recordEvent(new ItemCreatedEvent(1));
+        $this->db->exec('DROP TABLE xoops_event_items');
+
+        try {
+            $repo->save($item);
+            self::fail('A row that was not stored must not look like a saved one.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('event_items', $e->getMessage());
+        }
+        self::assertSame([], $sent);
+        self::assertSame(0, $item->id);
+    }
+
+    public function testTheSecondOfTwoMembersIsTold(): void
+    {
+        $repo = $this->createRepo();
+        $repo->save($new = new RepoItem());
+        $first = $repo->find($new->id);
+        $second = $repo->find($new->id);
+
+        $first->weight = 2;
+        $repo->saveIfUnchanged($first);
+        $second->weight = 3;
+
+        try {
+            $repo->saveIfUnchanged($second);
+            self::fail('The first change would be lost.');
+        } catch (OptimisticLockException $e) {
+            self::assertSame((string) $new->id, $e->aggregateId);
+        }
+        self::assertSame(2, $repo->find($new->id)->weight);
+    }
+
+    public function testChangesOfOtherColumnsDoNotMatter(): void
+    {
+        $repo = $this->createRepo();
+        $repo->save($new = new RepoItem());
+        $first = $repo->find($new->id);
+        $second = $repo->find($new->id);
+
+        $first->title = 'Ladder';
+        $repo->saveIfUnchanged($first);
+        $second->weight = 3;
+        $repo->saveIfUnchanged($second);
+        // The entity can be changed and saved again.
+        $second->weight = 4;
+        $repo->saveIfUnchanged($second);
+
+        $stored = $repo->find($new->id);
+        self::assertSame(['Ladder', 4], [$stored->title, $stored->weight]);
+    }
+
+    public function testADeletedRowIsNotSaved(): void
+    {
+        $repo = $this->createRepo();
+        $repo->save($item = new RepoItem());
+        $repo->delete($item->id);
+        $item->weight = 1;
+
+        $this->expectException(OptimisticLockException::class);
+        $repo->saveIfUnchanged($item);
+    }
+
+    public function testAnEntityOfAnotherRepositoryHasNothingToCompare(): void
+    {
+        $this->createRepo()->save($item = new RepoItem());
+        $item->weight = 1;
+
+        $this->expectException(\LogicException::class);
+        $this->createRepo()->saveIfUnchanged($item);
     }
 }
