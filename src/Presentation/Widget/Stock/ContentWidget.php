@@ -44,22 +44,38 @@ class ContentWidget extends AbstractWidget implements RenderableWidgetInterface
     #[Prop(type: 'select', default: 'right', options: ['left' => 'Left', 'right' => 'Right'], label: 'Image Position')]
     protected string $imagePosition = 'right';
 
+    #[Prop(type: 'string', default: '', label: 'Image Description', description: 'For people who cannot see the picture. Leave it empty for a decoration.')]
+    protected string $imageAlt = '';
+
     /** @return array<string, mixed> */
     public function getData(): array
     {
-        return ['title' => $this->title, 'subtitle' => $this->subtitle, 'text' => $this->text, 'image' => $this->image, 'imagePosition' => $this->imagePosition];
+        return ['title' => $this->title, 'subtitle' => $this->subtitle, 'text' => $this->text, 'image' => $this->image, 'imagePosition' => $this->imagePosition, 'imageAlt' => $this->imageAlt];
     }
 
     /** @param array<string, mixed> $data */
     public function renderHtml(array $data): string
     {
-        $title = htmlspecialchars(self::str($data['title'] ?? ''), ENT_QUOTES);
-        $text  = htmlspecialchars(self::str($data['text'] ?? ''), ENT_QUOTES);
-        $html  = '<div class="xmf-content">';
-        if ($title !== '') { $html .= '<h2 class="xmf-content__title">' . $title . '</h2>'; }
-        if ($text !== '') { $html .= '<div class="xmf-content__text">' . $text . '</div>'; }
-        $html .= '</div>';
-        return $html;
+        $title    = htmlspecialchars(self::str($data['title'] ?? ''), ENT_QUOTES);
+        $subtitle = htmlspecialchars(self::str($data['subtitle'] ?? ''), ENT_QUOTES);
+        $text     = htmlspecialchars(self::str($data['text'] ?? ''), ENT_QUOTES);
+        $image    = htmlspecialchars(self::str($data['image'] ?? ''), ENT_QUOTES);
+        $alt      = htmlspecialchars(self::str($data['imageAlt'] ?? ''), ENT_QUOTES);
+
+        $body = $title !== '' ? '<h2 class="xmf-content__title">' . $title . '</h2>' : '';
+        $body .= $subtitle !== '' ? '<p class="xmf-content__subtitle">' . $subtitle . '</p>' : '';
+        $body .= $text !== '' ? '<div class="xmf-content__text">' . $text . '</div>' : '';
+        if ($image === '') {
+            return '<div class="xmf-content">' . $body . '</div>';
+        }
+
+        // The text comes first in the HTML. On a narrow screen, the picture is below it.
+        $left = self::str($data['imagePosition'] ?? '') === 'left';
+
+        return '<div class="xmf-content xmf-content--image-' . ($left ? 'left' : 'right') . '" style="display:flex;flex-wrap:wrap;' . ($left ? 'flex-direction:row-reverse;' : '') . 'gap:2rem;align-items:center;">'
+            . '<div class="xmf-content__body" style="flex:1 1 280px;min-width:0;">' . $body . '</div>'
+            . '<div class="xmf-content__image" style="flex:1 1 280px;min-width:0;"><img src="' . $image . '" alt="' . $alt . '" loading="lazy" style="display:block;max-width:100%;height:auto;margin:0 auto;"></div>'
+            . '</div>';
     }
 
     private static function str(mixed $value): string { return is_scalar($value) || $value instanceof \Stringable ? (string) $value : ''; }

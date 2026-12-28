@@ -19,7 +19,9 @@ namespace Xmf\Presentation\Widget\Attribute;
 final readonly class Prop
 {
     /**
-     * @param array<string, string> $options Key-value pairs for select/radio options.
+     * @param array<int|string, string> $options stored value => text of a select field.
+     *                                           In a list like ['list', 'grid'], the texts are the values.
+     * @param class-string|null         $choices a ChoiceProviderInterface, for choices that are not known here
      */
     public function __construct(
         public string $type = 'string',
@@ -31,6 +33,7 @@ final readonly class Prop
         public ?int $minLength = null,
         public ?int $maxLength = null,
         public array $options = [],
+        public ?string $choices = null,
     ) {
     }
 }

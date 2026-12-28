@@ -67,58 +67,26 @@ class AccordionWidget extends AbstractWidget implements RenderableWidgetInterfac
         $title      = htmlspecialchars(self::str($data['title'] ?? ''), ENT_QUOTES);
         $items      = is_array($data['items'] ?? null) ? $data['items'] : [];
         $alwaysOpen = !empty($data['alwaysOpen']);
-        $uid        = 'xmf-acc-' . substr(md5(uniqid('', true)), 0, 8);
+        // Panels with the same name close each other. The browser does it, no script is needed.
+        $name       = $alwaysOpen ? '' : ' name="xmf-acc-' . bin2hex(random_bytes(4)) . '"';
 
-        $html = '<div class="xmf-accordion" id="' . $uid . '" data-always-open="' . ($alwaysOpen ? '1' : '0') . '" style="max-width:720px;margin:2rem auto;font-family:system-ui,-apple-system,sans-serif;padding:0 1rem;">';
+        $html = '<div class="xmf-accordion" style="max-width:720px;margin:2rem auto;font-family:system-ui,-apple-system,sans-serif;padding:0 1rem;">';
 
         if ($title !== '') {
             $html .= '<h2 class="xmf-accordion__title" style="font-size:1.75rem;font-weight:800;color:#0f172a;margin:0 0 1.5rem;text-align:center;letter-spacing:-0.025em;">' . $title . '</h2>';
         }
 
-        foreach ($items as $i => $item) {
+        foreach ($items as $item) {
             $item    = (array) $item;
             $heading = htmlspecialchars(self::str($item['heading'] ?? ''), ENT_QUOTES);
             $body    = htmlspecialchars(self::str($item['body'] ?? ''), ENT_QUOTES);
-            $isOpen  = !empty($item['open']);
-            $open    = $isOpen ? ' xmf-accordion__item--open' : '';
-            $display = $isOpen ? 'display:block;' : 'display:none;';
-            $icon    = $isOpen ? '&minus;' : '&plus;';
+            $open    = !empty($item['open']);
 
-            $html .= '<div class="xmf-accordion__item' . $open . '" data-acc-item style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:0.75rem;overflow:hidden;background:#fff;">';
-
-            // Header button
-            $html .= '<div class="xmf-accordion__heading" data-acc-trigger style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;cursor:pointer;user-select:none;background:#f8fafc;">';
-            $html .= '<span style="font-size:0.95rem;font-weight:600;color:#0f172a;">' . $heading . '</span>';
-            $html .= '<span data-acc-icon style="font-size:1.25rem;font-weight:300;color:#64748b;width:24px;text-align:center;flex-shrink:0;">' . $icon . '</span>';
-            $html .= '</div>';
-
-            // Body
-            $html .= '<div class="xmf-accordion__body" data-acc-body style="' . $display . 'padding:1rem 1.25rem;font-size:0.925rem;line-height:1.7;color:#475569;border-top:1px solid #e2e8f0;">' . $body . '</div>';
-
-            $html .= '</div>';
+            $html .= '<details class="xmf-accordion__item' . ($open ? ' xmf-accordion__item--open' : '') . '"' . $name . ($open ? ' open' : '') . ' style="border:1px solid #e2e8f0;border-radius:10px;margin-bottom:0.75rem;overflow:hidden;background:#fff;">';
+            $html .= '<summary class="xmf-accordion__heading" style="padding:1rem 1.25rem;cursor:pointer;background:#f8fafc;font-size:0.95rem;font-weight:600;color:#0f172a;">' . $heading . '</summary>';
+            $html .= '<div class="xmf-accordion__body" style="padding:1rem 1.25rem;font-size:0.925rem;line-height:1.7;color:#475569;border-top:1px solid #e2e8f0;">' . $body . '</div>';
+            $html .= '</details>';
         }
-
-        // Inline script for toggle
-        $html .= '<script>'
-            . '(function(){'
-            . 'var w=document.getElementById("' . $uid . '");'
-            . 'if(!w)return;'
-            . 'var multi=w.getAttribute("data-always-open")==="1";'
-            . 'w.addEventListener("click",function(e){'
-            . 'var t=e.target.closest("[data-acc-trigger]");'
-            . 'if(!t)return;'
-            . 'var item=t.closest("[data-acc-item]");'
-            . 'var body=item.querySelector("[data-acc-body]");'
-            . 'var icon=item.querySelector("[data-acc-icon]");'
-            . 'var isOpen=body.style.display!=="none";'
-            . 'if(!multi){'
-            . 'w.querySelectorAll("[data-acc-body]").forEach(function(b){b.style.display="none";});'
-            . 'w.querySelectorAll("[data-acc-icon]").forEach(function(ic){ic.innerHTML="+";});'
-            . '}'
-            . 'if(isOpen){body.style.display="none";icon.innerHTML="+";}else{body.style.display="block";icon.innerHTML="\\u2212";}'
-            . '});'
-            . '})()'
-            . '</script>';
 
         $html .= '</div>';
 

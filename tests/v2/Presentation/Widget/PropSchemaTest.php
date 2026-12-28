@@ -17,6 +17,7 @@ namespace Xmf\Test\Presentation\Widget;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Xmf\Presentation\Widget\Stock\CtaWidget;
 use Xmf\Presentation\Widget\PropDefinition;
 use Xmf\Presentation\Widget\PropSchema;
 use Xmf\Test\Fixtures\TestPropWidget;
@@ -640,5 +641,41 @@ final class PropSchemaTest extends TestCase
         $errors = $schema->validate(['limit' => '42']);
 
         self::assertSame([], $errors);
+    }
+
+    #[Test]
+    public function aSelectFieldStoresTheValueAndShowsTheText(): void
+    {
+        $schemas = [
+            PropSchema::fromClass(CtaWidget::class),
+            PropSchema::fromManifest(['bg' => ['type' => 'select', 'default' => '', 'options' => ['' => 'Default', 'primary' => 'Primary']]]),
+        ];
+        foreach ($schemas as $schema) {
+            $field = $schema->definitions()['bg'];
+            self::assertSame('Primary', $field->options['primary']);
+            self::assertContains('primary', array_column($field->optionChoices(), 'value'));
+            self::assertSame([], $schema->validate(['bg' => 'primary']));
+            self::assertCount(1, $schema->validate(['bg' => 'Primary']));
+        }
+    }
+
+    #[Test]
+    public function theTextsOfAListAreTheValues(): void
+    {
+        $choices = (new PropDefinition(name: 'layout', type: 'select', options: ['list', 'grid']))->optionChoices();
+
+        self::assertSame(['list', 'grid'], array_column($choices, 'value'));
+        self::assertSame(['list', 'grid'], array_column($choices, 'label'));
+    }
+
+    #[Test]
+    public function aManifestCanNameAClassForItsChoices(): void
+    {
+        $schema = PropSchema::fromManifest(['competition' => ['type' => 'int', 'choices' => 'Vendor\Competitions'], 'limit' => ['type' => 'int']]);
+
+        self::assertSame('Vendor\Competitions', $schema->definitions()['competition']->choices);
+        self::assertNull($schema->definitions()['limit']->choices);
+        self::assertTrue($schema->toArray()['competition']['hasChoices']);
+        self::assertStringNotContainsString('Vendor', (string) json_encode($schema->toArray()));
     }
 }

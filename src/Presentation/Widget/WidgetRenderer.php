@@ -97,6 +97,24 @@ final class WidgetRenderer
     }
 
     /**
+     * The variants that change something here. Without a template engine, a variant that
+     * has only a template looks like the widget without it, so nobody should have to choose it.
+     *
+     * @return list<string>
+     */
+    public function usableVariants(string $name): array
+    {
+        $usable = [];
+        foreach ($this->registry->definition($name)->variants ?? [] as $variant) {
+            if ($this->templateEngine !== null || $variant->defaultProps !== [] || $variant->assets !== []) {
+                $usable[] = $variant->name;
+            }
+        }
+
+        return $usable;
+    }
+
+    /**
      * Render a lazy placeholder with data attributes for client-side loading.
      *
      * @param array<string, mixed> $props

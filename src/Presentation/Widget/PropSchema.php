@@ -104,9 +104,12 @@ final readonly class PropSchema
                 }
             }
             // Check select options
-            if ($def->type === 'select' && $def->options !== [] && !in_array($value, $def->options, true)) {
-                $opts = implode(', ', $def->options);
-                $errors[] = "'{$name}' must be one of: {$opts}";
+            if ($def->type === 'select' && $def->options !== []) {
+                $values = array_column($def->optionChoices(), 'value');
+                if (!in_array(self::strVal($value), $values, true)) {
+                    $opts = implode(', ', $values);
+                    $errors[] = "'{$name}' must be one of: {$opts}";
+                }
             }
         }
         return $errors;
@@ -137,7 +140,8 @@ final readonly class PropSchema
                 max: $attr->max,
                 minLength: $attr->minLength,
                 maxLength: $attr->maxLength,
-                options: array_values($attr->options),
+                options: $attr->options,
+                choices: $attr->choices,
             );
         }
         return new self($props);
@@ -163,7 +167,8 @@ final readonly class PropSchema
                 max: isset($def['max']) ? self::intVal($def['max']) : null,
                 minLength: isset($def['minLength']) ? self::intVal($def['minLength']) : null,
                 maxLength: isset($def['maxLength']) ? self::intVal($def['maxLength']) : null,
-                options: self::listVal($def['options'] ?? []),
+                options: self::optionsVal($def['options'] ?? []),
+                choices: self::strVal($def['choices'] ?? '') ?: null,
             );
         }
         return new self($props);
@@ -197,6 +202,10 @@ final readonly class PropSchema
             if ($def->options !== []) {
                 $entry['options'] = $def->options;
             }
+            if ($def->choices !== null) {
+                // The name of the class is nobody's business outside: see WidgetRegistry::choiceProvider().
+                $entry['hasChoices'] = true;
+            }
             $result[$name] = $entry;
         }
         return $result;
@@ -205,7 +214,7 @@ final readonly class PropSchema
     /**
      * Generate admin form field definitions suitable for XoopsFormBridge.
      *
-     * @return list<array{name: string, type: string, label: string, value: mixed, options?: list<string>}>
+     * @return list<array{name: string, type: string, label: string, value: mixed, options?: array<int|string, string>}>
      */
     public function toFormFields(): array
     {
@@ -259,17 +268,17 @@ final readonly class PropSchema
         return is_scalar($value) ? (int) $value : 0;
     }
 
-    /** @return list<string> */
-    private static function listVal(mixed $value): array
+    /** @return array<int|string, string> */
+    private static function optionsVal(mixed $value): array
     {
         if (!is_array($value)) {
             return [];
         }
-        return array_values(array_map(
+        return array_map(
             static fn(mixed $item): string => is_scalar($item) || $item instanceof \Stringable
                 ? (string) $item
                 : '',
             $value,
-        ));
+        );
     }
 }

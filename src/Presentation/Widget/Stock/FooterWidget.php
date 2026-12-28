@@ -86,14 +86,14 @@ class FooterWidget extends AbstractWidget implements RenderableWidgetInterface
                 $link = (array) $link;
                 $text = htmlspecialchars(self::str($link['text'] ?? $link['label'] ?? ''), ENT_QUOTES);
                 $url  = htmlspecialchars(self::str($link['url'] ?? ''), ENT_QUOTES);
-                $html .= '<a href="' . $url . '" class="xmf-footer__link" style="color:rgba(255,255,255,0.7);text-decoration:none;font-size:0.875rem;font-weight:500;padding:0.375rem 0.75rem;border-radius:6px;">' . $text . '</a>';
+                $html .= '<a href="' . $url . '" class="xmf-footer__link" style="color:#cbd5e1;text-decoration:none;font-size:0.875rem;font-weight:500;padding:0.375rem 0.75rem;border-radius:6px;">' . $text . '</a>';
             }
             $html .= '</nav>';
         }
 
         if ($copy !== '') {
             $html .= '<div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:1.5rem;">';
-            $html .= '<p class="xmf-footer__copyright" style="color:rgba(255,255,255,0.4);font-size:0.8rem;margin:0;">' . $copy . '</p>';
+            $html .= '<p class="xmf-footer__copyright" style="color:#cbd5e1;font-size:0.8rem;margin:0;">' . $copy . '</p>';
             $html .= '</div>';
         }
 

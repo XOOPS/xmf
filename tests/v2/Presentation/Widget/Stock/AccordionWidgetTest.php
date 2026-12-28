@@ -39,4 +39,17 @@ final class AccordionWidgetTest extends TestCase
     #[Test] public function getDataDefaults(): void { $d = $this->makeWidget()->getData(); self::assertSame('', $d['title']); self::assertSame([], $d['items']); }
     #[Test] public function renderHtmlBem(): void { $w = $this->makeWidget(['title' => 'FAQ', 'items' => [['heading' => 'Q1', 'body' => 'A1']]]); $h = $w->renderHtml($w->getData()); self::assertStringContainsString('xmf-accordion', $h); self::assertStringContainsString('xmf-accordion__item', $h); self::assertStringContainsString('xmf-accordion__body', $h); }
     #[Test] public function isNotFinal(): void { self::assertFalse((new \ReflectionClass(AccordionWidget::class))->isFinal()); }
+
+    #[Test] public function opensWithTheKeyboardAndWithoutAScript(): void
+    {
+        $items = [['heading' => 'Q1', 'body' => 'A1', 'open' => true], ['heading' => 'Q2', 'body' => 'A2']];
+        $w = $this->makeWidget(['items' => $items]);
+        $h = $w->renderHtml($w->getData());
+        self::assertSame(2, preg_match_all('/<details [^>]*name="([^"]+)"/', $h, $names));
+        self::assertCount(1, array_unique($names[1]));
+        self::assertSame(1, preg_match_all('/<details [^>]* open /', $h));
+        self::assertStringNotContainsString('<script', $h);
+        $w = $this->makeWidget(['items' => $items, 'alwaysOpen' => true]);
+        self::assertStringNotContainsString(' name=', $w->renderHtml($w->getData()));
+    }
 }

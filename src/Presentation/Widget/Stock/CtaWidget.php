@@ -101,7 +101,7 @@ class CtaWidget extends AbstractWidget implements RenderableWidgetInterface
         }
 
         $textColor = str_contains($bgStyle, 'color:#fff') ? '#fff' : '#0f172a';
-        $descColor = $textColor === '#fff' ? 'rgba(255,255,255,0.8)' : '#64748b';
+        $descColor = $textColor === '#fff' ? '#fff' : '#475569';
         $btnBg     = $textColor === '#fff' ? '#fff' : '#2563eb';
         $btnColor  = $textColor === '#fff' ? '#2563eb' : '#fff';
 
