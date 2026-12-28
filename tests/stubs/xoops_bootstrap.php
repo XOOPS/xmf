@@ -1170,21 +1170,7 @@ if (!class_exists('XoopsThemeForm')) {
         }
     }
 
-    class XoopsFormCheckBox extends XoopsFormElement
-    {
-        /** @var array<string|int, string> */
-        public array $options = [];
-
-        public function __construct(string $caption = '', string $name = '', public mixed $checked = null, string $delimeter = '&nbsp;')
-        {
-            parent::__construct($caption, $name);
-        }
-
-        public function addOption(string|int $value, string $name = ''): void
-        {
-            $this->options[$value] = $name;
-        }
-    }
+    require_once __DIR__ . '/XoopsFormCheckBox.php';
 
     class XoopsFormHidden extends XoopsFormElement
     {
