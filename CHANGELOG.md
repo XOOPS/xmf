@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+XMF 2.0 is for XOOPS 4.0 and needs PHP 8.4. XOOPS 2.7 stays on XMF 1.6, XOOPS 2.8 on XMF 1.8. This is an alpha: names and methods can still change.
+
+### Added
+
+* Everything of XMF 1.6.3. Its tests run unchanged with 2.0.
+* `Presentation`: tables, columns, actions and widgets as data. The theme decides how they look.
+* `Repository`, `Query`, `Object` and `ValueObject` for the data of a module.
+* `Container`, `Event`, `CommandBus` and `Queue`.
+* `Http`, `Routing` and `Api`, and a client for requests to other servers, `Http\Client\SafeClient`.
+* `Seo\StructuredData`, `Report`, `ImportExport`, `Webhook`, `Media` and `Blueprint`.
+
 ## [1.6.3] - 2026-12-27
 
 ### Changed

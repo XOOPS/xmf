@@ -16,9 +16,10 @@ class XoopsObject
     /**
      * @param string $key
      * @param mixed $value
+     * @param bool $not_gpc
      * @return void
      */
-    public function setVar($key, $value) {}
+    public function setVar($key, $value, $not_gpc = false) {}
 
     /**
      * @param string $key
@@ -110,13 +111,13 @@ class XoopsPersistableObjectHandler extends XoopsObjectHandler
      * @param CriteriaElement|null $criteria
      * @return array
      */
-    public function getObjects($criteria = null) {}
+    public function getObjects(?\CriteriaElement $criteria = null) {}
 
     /**
      * @param CriteriaElement|null $criteria
      * @return int
      */
-    public function getCount($criteria = null) {}
+    public function getCount(?\CriteriaElement $criteria = null) {}
 
     /**
      * @param XoopsObject $object

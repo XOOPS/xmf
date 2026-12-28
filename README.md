@@ -21,6 +21,9 @@
 
 ---
 
+> **This is XMF 2.0, an alpha for XOOPS 4.0.** It needs PHP 8.4. Names and methods can still change, so do not use it on a live
+> site. XOOPS 2.7 and 2.8 use [XMF 1](https://github.com/XOOPS/xmf/tree/master).
+
 ## Why XMF?
 
 Building XOOPS modules means solving the same problems over and over: filtering input, managing sessions, handling permissions, generating meta tags, working with databases. **XMF gives you battle-tested solutions for all of them** so you can focus on what makes your module unique.
@@ -38,7 +41,7 @@ Building XOOPS modules means solving the same problems over and over: filtering 
 ## Quick Start
 
 ```bash
-composer require xoops/xmf
+composer require xoops/xmf:^2.0@alpha
 ```
 
 ```php
@@ -90,18 +93,11 @@ xmf/src/
   |           |-- Cache        Module-scoped caching
   |           +-- GenericHelper  Common helper utilities
   |
-  |-- Security/
-  |     |-- Serializer     Safe JSON/PHP/legacy serialization (no objects by default)
-  |     +-- SerializableTrait  Serialization utilities for object properties
-  |
-  |-- Mail/
-  |     +-- SendmailRunner Hardened sendmail delivery with path validation & timeout
-  |
-  |-- I18n/
-  |     |-- Translator     Resolves XOOPS-style constant labels
-  |     |-- Direction      RTL/LTR text direction detection
-  |     |-- BlockPosition  Block positioning for RTL/LTR layouts
-  |     +-- ImageResolver  Locale-aware image paths with direction fallbacks
+  |-- Permissions/
+  |     |-- CapabilityDefinition     Named module capability metadata
+  |     |-- PermissionMatrix         Group/user capability assignment model
+  |     |-- EffectivePermissionResolver
+  |     +-- ItemPermission           Legacy item permission wrapper
   |
   |-- Metagen.php          Meta keywords, descriptions & SEO titles
   |-- Highlighter.php      Search term highlighting
@@ -117,12 +113,26 @@ xmf/src/
   +-- Assert.php           Runtime assertion helpers
 ```
 
+### Capability Matrices
+
+Modern modules should expose named capabilities rather than one broad module-admin flag. XMF provides value objects for capability definitions, group/user subjects, grant/deny assignments, and effective permission resolution. XTF renders the matrix UI; XMF owns the metadata and authorization semantics.
+
+Individual user permissions should be stored as a separate override source, not mixed into the legacy `group_permission` table. Effective resolution is:
+
+1. administrator/Webmasters group override,
+2. explicit user deny,
+3. explicit user grant,
+4. group grant,
+5. default deny.
+
+That order lets administrators grant an exception to a user by UID or username, or revoke a capability inherited from a broad group, while keeping XOOPS group permissions backward-compatible.
+
 ## Requirements
 
 | Requirement | Version |
 |---|---|
 | PHP | 8.2+ |
-| XOOPS | 2.5.x, 2.6.x, or 2.7.x |
+| XOOPS | 2.5.x or 2.6.x |
 | Composer | Required |
 
 ### Key Dependencies
@@ -137,7 +147,7 @@ xmf/src/
 **Via Composer (recommended):**
 
 ```bash
-composer require xoops/xmf
+composer require xoops/xmf:^2.0@alpha
 ```
 
 **As part of XOOPS:**
@@ -150,12 +160,8 @@ XMF is included in XOOPS 2.5.8+ as a core library. No separate installation need
 # Install dependencies
 composer install
 
-# Run the standalone Unit and Behavior suites
+# Run tests
 composer test
-
-# With XOOPS_CORE_BOOTSTRAP set to the absolute path of the core tests/bootstrap.php
-# run the seven core-dependent files against this checkout
-composer test:core
 
 # Static analysis
 composer analyse

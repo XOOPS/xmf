@@ -28,7 +28,7 @@ use Xmf\I18n\Xoops\Registry\LocaleRegistry;
  * straight through to the scandir behaviour a browsing user already sees —
  * this class must behave byte-identically to P2 when no registry is given.
  *
- * Release-blocker guard (99-Addendum doc 02 §10): no untrusted value reaches
+ * Release-blocker guard: no untrusted value reaches
  * a filesystem path or $xoopsConfig['language'] unvalidated — every
  * fromTag()/fromFolder() input is pushed through {@see PathGuard} before any
  * comparison, and a rejection always resolves to null rather than throwing.

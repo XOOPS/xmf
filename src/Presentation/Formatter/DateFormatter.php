@@ -25,6 +25,9 @@ final readonly class DateFormatter implements FormatterInterface
         if ($value instanceof \DateTimeInterface) {
             return Cell::text($value->format($this->format));
         }
+        if (0 === $value || '0' === $value) {
+            return Cell::text(null); // 0 stands for "never" in the tables of XOOPS, not for 1970
+        }
         if (is_int($value) || (is_string($value) && '' !== trim($value))) {
             $isTimestamp = is_int($value) || ctype_digit($value);
             try {

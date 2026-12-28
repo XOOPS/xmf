@@ -448,7 +448,7 @@ final class CatalogResolverTest extends TestCase
         self::assertContains('de_DE', $locales);
     }
 
-    // ── ACCEPTED AS DOCUMENTED BEHAVIOUR (fallback-order.md §5, Codex
+    // ── ACCEPTED AS DOCUMENTED BEHAVIOUR
     //    suspicion A): a global constant already defined resolves at the
     //    legacy-constant tier (6/7) AHEAD of the core catalog (tier 8),
     //    because PHP constants are process-global with no provenance

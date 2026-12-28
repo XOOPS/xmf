@@ -162,6 +162,143 @@ class ModuleAdmin
     public function renderAbout($paypal = '', $logo_xoops = true) { return ''; }
 }
 
+class XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param mixed $value
+     */
+    public function __construct($caption = '', $name = '', $value = null) {}
+
+    /**
+     * @return string
+     */
+    public function render() {}
+
+    /**
+     * @return string
+     */
+    public function getName() {}
+
+    /**
+     * @param bool $required
+     * @return void
+     */
+    public function setRequired($required = true) {}
+}
+
+class XoopsForm extends XoopsFormElement
+{
+    /**
+     * @param string $title
+     * @param string $name
+     * @param string $action
+     * @param string $method
+     * @param bool $addtoken
+     */
+    public function __construct($title = '', $name = '', $action = '', $method = 'POST', $addtoken = false) {}
+
+    /**
+     * @param XoopsFormElement $element
+     * @param bool $required
+     * @return void
+     */
+    public function addElement($element, $required = false) {}
+
+    /**
+     * @return string
+     */
+    public function render() {}
+}
+
+class XoopsThemeForm extends XoopsForm
+{
+    /**
+     * @param string $title
+     * @param string $name
+     * @param string $action
+     * @param string $method
+     * @param bool $addtoken
+     */
+    public function __construct($title = '', $name = '', $action = '', $method = 'POST', $addtoken = false) {}
+}
+
+class XoopsFormText extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param int $size
+     * @param int $maxlength
+     * @param string $value
+     */
+    public function __construct($caption = '', $name = '', $size = 25, $maxlength = 255, $value = '') {}
+}
+
+class XoopsFormTextArea extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param string $value
+     * @param int $rows
+     * @param int $cols
+     */
+    public function __construct($caption = '', $name = '', $value = '', $rows = 5, $cols = 50) {}
+}
+
+class XoopsFormSelect extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param mixed $value
+     * @param int $size
+     * @param bool $multiple
+     */
+    public function __construct($caption = '', $name = '', $value = null, $size = 1, $multiple = false) {}
+
+    /**
+     * @param string $value
+     * @param string $name
+     * @return void
+     */
+    public function addOption($value, $name = '') {}
+}
+
+class XoopsFormHidden extends XoopsFormElement
+{
+    /**
+     * @param string $name
+     * @param mixed $value
+     */
+    public function __construct($name = '', $value = null) {}
+}
+
+class XoopsFormButton extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param string $value
+     * @param string $type
+     */
+    public function __construct($caption = '', $name = '', $value = '', $type = 'button') {}
+}
+
+class XoopsFormPassword extends XoopsFormElement
+{
+    /**
+     * @param string $caption
+     * @param string $name
+     * @param int $size
+     * @param int $maxlength
+     * @param string $value
+     */
+    public function __construct($caption = '', $name = '', $size = 25, $maxlength = 255, $value = '') {}
+}
+
 class XoopsLogger
 {
     /**

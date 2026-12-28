@@ -38,6 +38,21 @@ final readonly class Action
         return new self('delete', $label, $urlPattern, ActionVariant::Danger, 'trash', $confirm);
     }
 
+    public static function view(string $urlPattern, string $label = 'View'): self
+    {
+        return new self('view', $label, $urlPattern, ActionVariant::Info, 'eye');
+    }
+
+    public static function publish(string $urlPattern, string $label = 'Publish'): self
+    {
+        return new self('publish', $label, $urlPattern, ActionVariant::Success, 'check');
+    }
+
+    public static function archive(string $urlPattern, string $label = 'Archive', ?string $confirm = null): self
+    {
+        return new self('archive', $label, $urlPattern, ActionVariant::Secondary, 'archive', $confirm);
+    }
+
     public function variant(ActionVariant $variant): self
     {
         return new self($this->name, $this->label, $this->urlPattern, $variant, $this->icon, $this->confirm, $this->condition);
@@ -80,15 +95,15 @@ final readonly class Action
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<string, mixed> $row without a row, the address keeps its placeholders
      * @return array{name: string, label: string, url: string, variant: string, icon: string, confirm: string|null}
      */
-    public function toArray(array $row): array
+    public function toArray(array $row = []): array
     {
         return [
             'name' => $this->name,
             'label' => $this->label,
-            'url' => $this->renderUrl($row),
+            'url' => [] === $row ? $this->urlPattern : $this->renderUrl($row),
             'variant' => $this->variant->value,
             'icon' => $this->icon,
             'confirm' => $this->confirm,

@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Unlike the spy-pattern XoopsDatabase in xoops_bootstrap.php, this class
  * executes real SQL against an in-memory SQLite database. Use it for:
  *
- * - Wave 3+ integration tests (QueryBuilder::execute(), Repository::save())
+ * - integration tests (QueryBuilder::execute(), Repository::save())
  * - Transaction testing (BEGIN/COMMIT/ROLLBACK)
  * - Constraint violation detection (NOT NULL, UNIQUE, FK)
  *

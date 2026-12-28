@@ -29,7 +29,7 @@ use Xmf\I18n\Security\PathGuard;
  * filesystem call; any {@see PathException} collapses to a null/empty
  * result (never propagated). Catalogs are executable PHP by design —
  * loading `require`s the file inside a variable-free static closure; the
- * safety boundary is pack validation (99-Addendum §2.1/§3.4), not parsing.
+ * safety boundary is pack validation, not parsing.
  *
  * Results (including negative lookups) are memoized per
  * "{dirname}|{domain}|{locale}" so a catalog is read from disk at most once

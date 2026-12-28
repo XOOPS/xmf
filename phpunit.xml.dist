@@ -13,6 +13,8 @@
         <testsuite name="Behavior">
             <directory>./tests</directory>
             <exclude>./tests/unit</exclude>
+            <!-- The tests of 2.0: phpunit-v2.xml.dist -->
+            <exclude>./tests/v2</exclude>
             <!-- These have their own configurations: phpunit-i18n.xml.dist and phpunit-xoops.xml.dist -->
             <exclude>./tests/I18nEngine</exclude>
             <exclude>./tests/XoopsStubs</exclude>

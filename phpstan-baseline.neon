@@ -1,10 +1,610 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Parameter \#1 \$array of function array_values expects array\<T\>, mixed given\.$#'
+			message: '#^Method Xmf\\Api\\ApiController\:\:__construct\(\) has parameter \$repository with generic interface Xmf\\Repository\\RepositoryInterface but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:destroy\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:fill\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:hydrate\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:index\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:show\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:store\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiController\:\:update\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiController.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiResponse\:\:__construct\(\) has parameter \$meta with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiResponse.php
+
+		-
+			message: '#^Method Xmf\\Api\\ApiResponse\:\:jsonSerialize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Api/ApiResponse.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getGroups\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getVar\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Method Xmf\\Auth\\CurrentUserProvider\:\:getGroups\(\) should return list\<int\> but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Method Xmf\\Auth\\CurrentUserProvider\:\:getIp\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Auth/CurrentUserProvider.php
+
+		-
+			message: '#^Call to an undefined method XoopsObjectHandler\:\:getItemIds\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Cannot call method getByDirname\(\) on XoopsObjectHandler\|false\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Cannot call method getVar\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Method Xmf\\Auth\\ModulePermissions\:\:getPermittedItems\(\) should return list\<int\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Property Xmf\\Auth\\ModulePermissions\:\:\$permHandler \(object\) does not accept XoopsObjectHandler\|false\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Auth/ModulePermissions.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Blueprint/AdminGenerator.php
+
+		-
+			message: '#^Call to an undefined method XoopsPersistableObjectHandler\:\:create\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot access offset ''name'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method assign\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 6
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method check\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method display\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method getErrors\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method getHtmlErrors\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method getVar\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot call method setVar\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Method Xmf\\Blueprint\\AutoAdminController\:\:handleSave\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#1 \$name of static method Xmf\\Request\:\:getString\(\) expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
-			path: src/Pagination/PaginatedResult.php
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#1 \$object of method XoopsPersistableObjectHandler\:\:insert\(\) expects XoopsObject, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#2 \$pkField of method Xmf\\Blueprint\\AutoAdminController\:\:handleDelete\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#3 \$message of function redirect_header expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#3 \$pkField of method Xmf\\Blueprint\\AutoAdminController\:\:handleSave\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#4 \$pkField of method Xmf\\Blueprint\\AutoAdminController\:\:handleEdit\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Parameter \#5 \$pkField of method Xmf\\Blueprint\\AutoAdminController\:\:handleList\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Path in include_once\(\) "/class/xoopsformloader\.php" is not a file or it does not exist\.$#'
+			identifier: includeOnce.fileNotFound
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Possibly invalid array key type mixed\.$#'
+			identifier: offsetAccess.invalidOffset
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Unknown parameter \$id_as_key in call to method XoopsPersistableObjectHandler\:\:getObjects\(\)\.$#'
+			identifier: argument.unknown
+			count: 1
+			path: src/Blueprint/AutoAdminController.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Blueprint/AutoAdminFormFactory.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Blueprint/BlueprintDefinition.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getOrder\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getSort\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getStart\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Cannot access offset mixed on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 2
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 9
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\CriteriaTranslator\:\:compoEntries\(\) should return list\<array\{element\: CriteriaElement, condition\: string\}\> but returns list\<array\{element\: mixed, condition\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\CriteriaTranslator\:\:compoEntries\(\) should return list\<array\{element\: CriteriaElement, condition\: string\}\> but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Bridge/CriteriaTranslator.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Bridge/EntitySchema.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\EntitySchema\:\:__construct\(\) has parameter \$toEntity with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Bridge/EntitySchema.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\EntitySchema\:\:__construct\(\) has parameter \$toRow with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Bridge/EntitySchema.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:getValues\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:isNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:setNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:unsetNew\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\HandlerToRepositoryBridge\:\:getObjects\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\HandlerToRepositoryBridge\:\:getObjects\(\) should return array\<int\|string, array\|XoopsObject\> but returns array\<int, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Method XoopsObjectHandler\:\:__construct\(\) invoked with 4 parameters, 0\-1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Parameter \#2 \$isNew of method Xmf\\Bridge\\EntityRepositoryInterface\:\:save\(\) expects bool\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Bridge/HandlerToRepositoryBridge.php
+
+		-
+			message: '#^Call to function is_string\(\) with \*NEVER\* will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Bridge/TranslatedCriteria.php
+
+		-
+			message: '#^Cannot cast mixed to float\.$#'
+			identifier: cast.double
+			count: 2
+			path: src/Bridge/TranslatedCriteria.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 4
+			path: src/Bridge/TranslatedCriteria.php
+
+		-
+			message: '#^Method Xmf\\Bridge\\TranslatedCriteria\:\:evaluate\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Bridge/TranslatedCriteria.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:assignVars\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/XoopsObjectAdapter.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:setNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/XoopsObjectAdapter.php
+
+		-
+			message: '#^Call to an undefined method Xmf\\Bridge\\XoopsObjectAdapter\:\:unsetNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Bridge/XoopsObjectAdapter.php
+
+		-
+			message: '#^Cannot access offset ''owner'' on array\|false\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Cache/DatabaseLock.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Cache/DatabaseLock.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:fetchArray\(\) expects mysqli_result, mysqli_result\|true given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Cache/DatabaseLock.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:freeRecordSet\(\) expects mysqli_result, mysqli_result\|true given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Cache/DatabaseLock.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Cache/Psr16CacheAdapter.php
+
+		-
+			message: '#^Method Xmf\\Cache\\Psr16CacheAdapter\:\:setMultiple\(\) has parameter \$values with no value type specified in iterable type iterable\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Cache/Psr16CacheAdapter.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Constant XOBJ_DTYPE_INT not found\.$#'
+			identifier: constant.notFound
+			count: 6
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Constant XOBJ_DTYPE_TXTAREA not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Constant XOBJ_DTYPE_TXTBOX not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Method Xmf\\Comment\\Comment\:\:getDiff\(\) should return array\<string, array\{old\: mixed, new\: mixed\}\> but returns array\<array\{old\: mixed, new\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Parameter \#2 \$data_type of method XoopsObject\:\:initVar\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 11
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Property Xmf\\Comment\\Comment\:\:\$changedFields type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Property Xmf\\Comment\\Comment\:\:\$originalValues type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Comment/Comment.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getVar\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Comment/CommentHandler.php
+
+		-
+			message: '#^Call to an undefined method object\:\:setVar\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Comment/CommentHandler.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Comment/CommentHandler.php
+
+		-
+			message: '#^Method Xmf\\Comment\\CommentHandler\:\:getByItem\(\) should return array\<Xmf\\Comment\\Comment\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Comment/CommentHandler.php
+
+		-
+			message: '#^Method XoopsObjectHandler\:\:__construct\(\) invoked with 5 parameters, 0\-1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: src/Comment/CommentHandler.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 5
+			path: src/Comment/CommentManager.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 5
+			path: src/Comment/CommentManager.php
+
+		-
+			message: '#^Method Xmf\\Config\\ConfigManager\:\:load\(\) has parameter \$envOverrides with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Config/ConfigManager.php
+
+		-
+			message: '#^Method Xmf\\Config\\ConfigManager\:\:load\(\) has parameter \$rawConfig with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Config/ConfigManager.php
+
+		-
+			message: '#^Property Xmf\\Config\\ConfigManager\:\:\$values type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Config/ConfigManager.php
+
+		-
+			message: '#^Method Xmf\\Config\\ConfigSchema\:\:__construct\(\) has parameter \$allowedValues with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Config/ConfigSchema.php
+
+		-
+			message: '#^Property Xmf\\Container\\Container\:\:\$entries \(array\<string, object\>\) does not accept array\<string, mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Container/Container.php
 
 		-
 			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
@@ -79,12 +679,6 @@ parameters:
 			path: src/Database/Migrate.php
 
 		-
-			message: '#^Parameter \#3 \$subject of function preg_replace_callback expects array\<float\|int\|string\>\|string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Database/Migrate.php
-
-		-
 			message: '#^Property Xmf\\Database\\Migrate\:\:\$moduleTables \(array\<string\>\) does not accept mixed\.$#'
 			identifier: assign.propertyType
 			count: 1
@@ -105,24 +699,6 @@ parameters:
 		-
 			message: '#^Method Xmf\\Database\\TableLoad\:\:extractRows\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
-			count: 1
-			path: src/Database/TableLoad.php
-
-		-
-			message: '#^Method Xmf\\Database\\TableLoad\:\:truncateTable\(\) should return int but returns int\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Database/TableLoad.php
-
-		-
-			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:fetchArray\(\) expects mysqli_result, mysqli_result\|true given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Database/TableLoad.php
-
-		-
-			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:freeRecordSet\(\) expects mysqli_result, bool\|mysqli_result given\.$#'
-			identifier: argument.type
 			count: 1
 			path: src/Database/TableLoad.php
 
@@ -247,6 +823,12 @@ parameters:
 			path: src/Database/Tables.php
 
 		-
+			message: '#^Method Xmf\\Database\\Tables\:\:getTable\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Database/Tables.php
+
+		-
 			message: '#^Method Xmf\\Database\\Tables\:\:getTableIndexes\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -255,12 +837,6 @@ parameters:
 		-
 			message: '#^Method Xmf\\Database\\Tables\:\:getTableIndexes\(\) should return array\|false but returns mixed\.$#'
 			identifier: return.type
-			count: 1
-			path: src/Database/Tables.php
-
-		-
-			message: '#^Method Xmf\\Database\\Tables\:\:getTable\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: src/Database/Tables.php
 
@@ -280,12 +856,6 @@ parameters:
 			message: '#^Parameter \#1 \$array of function array_push expects array, mixed given\.$#'
 			identifier: argument.type
 			count: 2
-			path: src/Database/Tables.php
-
-		-
-			message: '#^Parameter \#1 \$default of method Xmf\\Database\\Tables\:\:quoteDefaultClause\(\) expects string\|null, mixed given\.$#'
-			identifier: argument.type
-			count: 1
 			path: src/Database/Tables.php
 
 		-
@@ -343,14 +913,14 @@ parameters:
 			path: src/Debug.php
 
 		-
-			message: '#^Binary operation "\." between '' '' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Method Xmf\\Event\\DotEvent\:\:__construct\(\) has parameter \$args with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
 			count: 1
-			path: src/FilterInput.php
+			path: src/Event/DotEvent.php
 
 		-
-			message: '#^Call to an undefined method object\:\:cleanVar\(\)\.$#'
-			identifier: method.notFound
+			message: '#^Binary operation "\." between '' '' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
 			count: 1
 			path: src/FilterInput.php
 
@@ -457,12 +1027,6 @@ parameters:
 			path: src/FilterInput.php
 
 		-
-			message: '#^Parameter \#3 \$length of function substr expects int\|null, int\<0, max\>\|false given\.$#'
-			identifier: argument.type
-			count: 2
-			path: src/FilterInput.php
-
-		-
 			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
 			identifier: argument.type
 			count: 5
@@ -529,22 +1093,10 @@ parameters:
 			path: src/FilterInput.php
 
 		-
-			message: '#^Method Xmf\\Highlighter\:\:apply\(\) should return string but returns mixed\.$#'
-			identifier: return.type
+			message: '#^Trait Xmf\\FiscalPeriod\\PeriodScopeTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
 			count: 1
-			path: src/Highlighter.php
-
-		-
-			message: '#^Parameter \#2 \$encoding of function mb_strlen expects string\|null, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Highlighter.php
-
-		-
-			message: '#^Parameter \#2 \$haystack of static method Xmf\\Highlighter\:\:splitOnTag\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Highlighter.php
+			path: src/FiscalPeriod/PeriodScopeTrait.php
 
 		-
 			message: '#^Parameter \#2 \$string of function explode expects string, string\|null given\.$#'
@@ -553,16 +1105,316 @@ parameters:
 			path: src/Highlighter.php
 
 		-
-			message: '#^Parameter \#4 \$encoding of function mb_stripos expects string\|null, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: src/Highlighter.php
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Http/Adr/HtmlResponder.php
 
 		-
-			message: '#^Parameter \#4 \$encoding of function mb_substr expects string\|null, mixed given\.$#'
+			message: '#^Parameter \#3 \$headers of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<string, string\>, array\<string, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Adr/HtmlResponder.php
+
+		-
+			message: '#^Method Xmf\\Http\\Adr\\Payload\:\:created\(\) has parameter \$output with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Method Xmf\\Http\\Adr\\Payload\:\:notValid\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Method Xmf\\Http\\Adr\\Payload\:\:of\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Method Xmf\\Http\\Adr\\Payload\:\:of\(\) has parameter \$output with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Method Xmf\\Http\\Adr\\Payload\:\:success\(\) has parameter \$output with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Parameter \#2 \$output of class Xmf\\Http\\Adr\\Payload constructor expects array\<string, mixed\>, array given\.$#'
 			identifier: argument.type
 			count: 3
-			path: src/Highlighter.php
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Parameter \#3 \$errors of class Xmf\\Http\\Adr\\Payload constructor expects array\<string, mixed\>, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Http/Adr/Payload.php
+
+		-
+			message: '#^Parameter \#2 \$options of function curl_setopt_array expects array\{10002\: non\-empty\-string, 10036\: non\-empty\-string\|null, 10023\: array\<int, string\>, 10018\: non\-empty\-string, 10318\: non\-empty\-string, 52\: bool, 10004\: string, 64\: bool, \.\.\.\}, array\{10002\: string, 10036\: string, 10023\: list\<string\>, 10018\: string, 10318\: ''http,https'', 52\: false, 10004\: '''', 64\: true, \.\.\.\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Client/SafeClient.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 4
+			path: src/Http/Message/HttpRequest.php
+
+		-
+			message: '#^Parameter \$body of class Xmf\\Http\\Message\\HttpRequest constructor expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Message/HttpRequest.php
+
+		-
+			message: '#^Parameter \$query of class Xmf\\Http\\Message\\HttpRequest constructor expects array\<string, mixed\>, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Message/HttpRequest.php
+
+		-
+			message: '#^Method Xmf\\Http\\Message\\HttpResponse\:\:json\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Message/HttpResponse.php
+
+		-
+			message: '#^Method Xmf\\Http\\Message\\HttpResponse\:\:json\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Message/HttpResponse.php
+
+		-
+			message: '#^Method Xmf\\Http\\Message\\HttpResponse\:\:text\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Message/HttpResponse.php
+
+		-
+			message: '#^Parameter \#3 \$headers of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<string, string\>, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Http/Message/HttpResponse.php
+
+		-
+			message: '#^Cannot access property \$body on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: src/Http/Middleware/ConditionalResponse.php
+
+		-
+			message: '#^Cannot access property \$status on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/ConditionalResponse.php
+
+		-
+			message: '#^Cannot call method withHeader\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/Http/Middleware/ConditionalResponse.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\ConditionalResponse\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 2
+			path: src/Http/Middleware/ConditionalResponse.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\Cors\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Http/Middleware/Cors.php
+
+		-
+			message: '#^Parameter \#1 \$response of method Xmf\\Http\\Middleware\\Cors\:\:decorate\(\) expects Xmf\\Http\\Message\\HttpResponse, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/Cors.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\CsrfGuard\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Http/Middleware/CsrfGuard.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\ExceptionToResponse\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Http/Middleware/ExceptionToResponse.php
+
+		-
+			message: '#^Binary operation "\+" between mixed and array\{X\-Cache\: ''HIT''\} results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Cannot access property \$body on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Cannot access property \$headers on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Cannot access property \$status on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Cannot call method withHeader\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\GuestFragmentCache\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 3
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Parameter \#1 \$status of class Xmf\\Http\\Message\\HttpResponse constructor expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Parameter \#2 \$body of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<mixed\>\|string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Parameter \#3 \$headers of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<string, string\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestFragmentCache.php
+
+		-
+			message: '#^Binary operation "\+" between mixed and array\{X\-Cache\: ''HIT''\} results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot access property \$body on mixed\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot access property \$headers on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot access property \$status on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot call method withHeader\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\GuestPageCache\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 2
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Parameter \#1 \$status of class Xmf\\Http\\Message\\HttpResponse constructor expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Parameter \#2 \$body of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<mixed\>\|string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Parameter \#3 \$headers of class Xmf\\Http\\Message\\HttpResponse constructor expects array\<string, string\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Middleware/GuestPageCache.php
+
+		-
+			message: '#^Cannot access property \$activated on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Http/Middleware/SilenceDebugLogger.php
+
+		-
+			message: '#^Method Xmf\\Http\\Middleware\\SilenceDebugLogger\:\:process\(\) should return Xmf\\Http\\Message\\HttpResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Http/Middleware/SilenceDebugLogger.php
+
+		-
+			message: '#^Method Xmf\\Http\\MiddlewareInterface\:\:process\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/MiddlewareInterface.php
+
+		-
+			message: '#^Method Xmf\\Http\\MiddlewareInterface\:\:process\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/MiddlewareInterface.php
+
+		-
+			message: '#^Method Xmf\\Http\\Pipeline\:\:handle\(\) has parameter \$request with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Pipeline.php
+
+		-
+			message: '#^Method Xmf\\Http\\Pipeline\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Http/Pipeline.php
+
+		-
+			message: '#^Method Xmf\\Http\\Pipeline\:\:handle\(\) should return array but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Http/Pipeline.php
 
 		-
 			message: '#^Parameter \#2 \$value of class Xmf\\I18n\\Catalog\\Resolution constructor expects array\<string, string\>\|string\|null, array\|string given\.$#'
@@ -627,18 +1479,6 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, list given\.$#'
 			identifier: argument.type
-			count: 1
-			path: src/I18n/Xoops/CachedCatalogLoader.php
-
-		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
-			count: 1
-			path: src/I18n/Xoops/CachedCatalogLoader.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
-			identifier: notIdentical.alwaysFalse
 			count: 1
 			path: src/I18n/Xoops/CachedCatalogLoader.php
 
@@ -973,12 +1813,6 @@ parameters:
 			path: src/Jwt/JsonWebToken.php
 
 		-
-			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:create\(\) has parameter \$payload with no value type specified in iterable type array\|ArrayObject\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/JsonWebToken.php
-
-		-
 			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -986,12 +1820,6 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/JsonWebToken.php
-
-		-
-			message: '#^Method Xmf\\Jwt\\JsonWebToken\:\:decode\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/JsonWebToken.php
@@ -1021,12 +1849,6 @@ parameters:
 			path: src/Jwt/TokenFactory.php
 
 		-
-			message: '#^Method Xmf\\Jwt\\TokenFactory\:\:build\(\) has parameter \$payload with no value type specified in iterable type array\|Traversable\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/TokenFactory.php
-
-		-
 			message: '#^Parameter \#1 \$payload of method Xmf\\Jwt\\JsonWebToken\:\:create\(\) expects array\|ArrayObject, array\|Traversable given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1045,12 +1867,6 @@ parameters:
 			path: src/Jwt/TokenReader.php
 
 		-
-			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromCookie\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/TokenReader.php
-
-		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1058,12 +1874,6 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/TokenReader.php
-
-		-
-			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromHeader\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/TokenReader.php
@@ -1081,12 +1891,6 @@ parameters:
 			path: src/Jwt/TokenReader.php
 
 		-
-			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromRequest\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/TokenReader.php
-
-		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1094,12 +1898,6 @@ parameters:
 
 		-
 			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Jwt/TokenReader.php
-
-		-
-			message: '#^Method Xmf\\Jwt\\TokenReader\:\:fromString\(\) has parameter \$assertClaims with no value type specified in iterable type array\|Traversable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Jwt/TokenReader.php
@@ -1123,12 +1921,6 @@ parameters:
 			path: src/Key/ArrayStorage.php
 
 		-
-			message: '#^Method Xmf\\Key\\FileStorage\:\:fetch\(\) should return string\|false but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Key/FileStorage.php
-
-		-
 			message: '#^Parameter \#1 \$string of function strtolower expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1137,12 +1929,6 @@ parameters:
 		-
 			message: '#^Cannot access offset ''language'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: src/Language.php
-
-		-
-			message: '#^Part \$language \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
 			count: 1
 			path: src/Language.php
 
@@ -1163,6 +1949,24 @@ parameters:
 			identifier: assign.propertyType
 			count: 1
 			path: src/Mail/SendmailRunner.php
+
+		-
+			message: '#^Trait Xmf\\Media\\MediaTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Media/MediaTrait.php
+
+		-
+			message: '#^Method Xmf\\Messaging\\OutboxMessage\:\:record\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Messaging/OutboxMessage.php
+
+		-
+			message: '#^Parameter \#5 \$headers of class Xmf\\Messaging\\OutboxMessage constructor expects array\<string, bool\|float\|int\|string\|null\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Messaging/OutboxMessage.php
 
 		-
 			message: '#^Argument of an invalid type list\<string\>\|false supplied for foreach, only iterables are supported\.$#'
@@ -1197,18 +2001,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method object\:\:assign\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: src/Metagen.php
-
-		-
-			message: '#^Cannot call method addMeta\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Metagen.php
-
-		-
-			message: '#^Cannot call method assign\(\) on mixed\.$#'
-			identifier: method.nonObject
 			count: 1
 			path: src/Metagen.php
 
@@ -1267,18 +2059,6 @@ parameters:
 			path: src/Metagen.php
 
 		-
-			message: '#^Parameter \#2 \$needle of function mb_stripos expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Metagen.php
-
-		-
-			message: '#^Parameter \#2 \$needle of function stripos expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Metagen.php
-
-		-
 			message: '#^Parameter \#2 \$string of function explode expects string, string\|null given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1327,13 +2107,13 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Call to an undefined method object\:\:addInfoBoxLine\(\)\.$#'
+			message: '#^Call to an undefined method object\:\:addInfoBox\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Call to an undefined method object\:\:addInfoBox\(\)\.$#'
+			message: '#^Call to an undefined method object\:\:addInfoBoxLine\(\)\.$#'
 			identifier: method.notFound
 			count: 1
 			path: src/Module/Admin.php
@@ -1375,12 +2155,6 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Call to function is_array\(\) with mixed will always evaluate to false\.$#'
-			identifier: function.impossibleType
-			count: 1
-			path: src/Module/Admin.php
-
-		-
 			message: '#^Cannot call method path\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -1411,13 +2185,13 @@ parameters:
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBoxLine\(\) should return bool but returns mixed\.$#'
+			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBox\(\) should return bool but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Module/Admin.php
 
 		-
-			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBox\(\) should return bool but returns mixed\.$#'
+			message: '#^Method Xmf\\Module\\Admin\:\:addInfoBoxLine\(\) should return bool but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Module/Admin.php
@@ -1505,6 +2279,12 @@ parameters:
 			identifier: new.static
 			count: 1
 			path: src/Module/Admin.php
+
+		-
+			message: '#^Trait Xmf\\Module\\Bootstrap\\ModuleBootstrapTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Module/Bootstrap/ModuleBootstrapTrait.php
 
 		-
 			message: '#^Cannot access offset string on mixed\.$#'
@@ -1651,24 +2431,6 @@ parameters:
 			path: src/Module/Helper/GenericHelper.php
 
 		-
-			message: '#^Method Xmf\\Module\\Helper\\GenericHelper\:\:getHandler\(\) has invalid return type Xmf\\Module\\Helper\\XoopsObjectHandler\.$#'
-			identifier: class.notFound
-			count: 1
-			path: src/Module/Helper/GenericHelper.php
-
-		-
-			message: '#^Method Xmf\\Module\\Helper\\GenericHelper\:\:getHandler\(\) has invalid return type Xmf\\Module\\Helper\\XoopsPersistableObjectHandler\.$#'
-			identifier: class.notFound
-			count: 1
-			path: src/Module/Helper/GenericHelper.php
-
-		-
-			message: '#^Method Xmf\\Module\\Helper\\GenericHelper\:\:getHandler\(\) should return bool\|Xmf\\Module\\Helper\\XoopsObjectHandler\|Xmf\\Module\\Helper\\XoopsPersistableObjectHandler but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Module/Helper/GenericHelper.php
-
-		-
 			message: '#^Method Xmf\\Module\\Helper\\GenericHelper\:\:getModule\(\) should return XoopsModule but returns Xmf\\Module\\Helper\\XoopsModule\.$#'
 			identifier: return.type
 			count: 1
@@ -1699,12 +2461,6 @@ parameters:
 			path: src/Module/Helper/GenericHelper.php
 
 		-
-			message: '#^Property Xmf\\Module\\Helper\\GenericHelper\:\:\$configs \(array\) does not accept mixed\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: src/Module/Helper/GenericHelper.php
-
-		-
 			message: '#^Property Xmf\\Module\\Helper\\GenericHelper\:\:\$configs type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -1725,12 +2481,6 @@ parameters:
 		-
 			message: '#^Binary operation "\." between mixed and ''_'' results in an error\.$#'
 			identifier: binaryOp.invalid
-			count: 1
-			path: src/Module/Helper/Permission.php
-
-		-
-			message: '#^Call to an undefined method XoopsGrouppermHandler\:\:addRight\(\)\.$#'
-			identifier: method.notFound
 			count: 1
 			path: src/Module/Helper/Permission.php
 
@@ -1768,6 +2518,12 @@ parameters:
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1
+			path: src/Module/Helper/Permission.php
+
+		-
+			message: '#^Class XoopsGrouppermHandler referenced with incorrect case\: XoopsGroupPermHandler\.$#'
+			identifier: class.nameCase
+			count: 2
 			path: src/Module/Helper/Permission.php
 
 		-
@@ -1809,7 +2565,7 @@ parameters:
 		-
 			message: '#^Method XoopsGrouppermHandler\:\:checkRight\(\) invoked with 5 parameters, 3\-4 required\.$#'
 			identifier: arguments.count
-			count: 2
+			count: 3
 			path: src/Module/Helper/Permission.php
 
 		-
@@ -1837,7 +2593,7 @@ parameters:
 			path: src/Module/Helper/Permission.php
 
 		-
-			message: '#^Property Xmf\\Module\\Helper\\Permission\:\:\$permissionHandler \(XoopsGroupPermHandler\) does not accept XoopsObjectHandler\|false\.$#'
+			message: '#^Property Xmf\\Module\\Helper\\Permission\:\:\$permissionHandler \(XoopsGrouppermHandler\) does not accept XoopsObjectHandler\|false\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/Module/Helper/Permission.php
@@ -1855,10 +2611,166 @@ parameters:
 			path: src/Module/Helper/Session.php
 
 		-
-			message: '#^Parameter \#1 \$data of function unserialize expects string, mixed given\.$#'
+			message: '#^Call to an undefined method XoopsConfigHandler\:\:insertConfig\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Module/Testdata/Buttons.php
+
+		-
+			message: '#^Call to method setVar\(\) on an unknown class XoopsConfigItem\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Module/Testdata/Buttons.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Module/Testdata/Buttons.php
+
+		-
+			message: '#^Class XoopsConfigItem not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Module/Testdata/Buttons.php
+
+		-
+			message: '#^Binary operation "\." between ''\<a href\="\.\./admin…'' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Binary operation "\." between string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 5
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Cannot access offset ''language'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 5
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Cannot call method check\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Cannot call method getErrors\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 3
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Function xoops_confirm not found\.$#'
+			identifier: function.notFound
+			count: 3
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Function xoops_cp_footer not found\.$#'
+			identifier: function.notFound
+			count: 4
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Function xoops_cp_header not found\.$#'
+			identifier: function.notFound
+			count: 4
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Method Xmf\\Module\\Testdata\\Controller\:\:readTableFile\(\) should return array\<int, array\<string, bool\|float\|int\|string\|null\>\>\|false but returns array\|false\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Parameter \#1 \$str of method XoopsDatabase\:\:quote\(\) expects string, bool\|float\|int\|string given\.$#'
 			identifier: argument.type
 			count: 1
-			path: src/Module/Helper/Session.php
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Parameter \#1 \$var of static method Xmf\\Yaml\:\:saveWrapped\(\) expects array, array\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Parameter \#2 \$data of static method Xmf\\Module\\Testdata\\Controller\:\:loadTableWithNulls\(\) expects list\<array\<string, bool\|float\|int\|string\|null\>\>, array\<int, array\<string, bool\|float\|int\|string\|null\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Module/Testdata/Controller.php
+
+		-
+			message: '#^Trait Xmf\\MultiTenancy\\TenantAwareTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/MultiTenancy/TenantAwareTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\AccessorsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/AccessorsTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\AuditTrailTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/AuditTrailTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\CommonFieldsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/CommonFieldsTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\DomainEventTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/DomainEventTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\JsonFieldsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/JsonFieldsTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\MultiLingualTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/MultiLingualTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\SeoFieldsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/SeoFieldsTrait.php
+
+		-
+			message: '#^Trait Xmf\\Object\\XmfObjectTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Object/XmfObjectTrait.php
 
 		-
 			message: '#^Method Xmf\\Pagination\\PaginatedResult\:\:fromArray\(\) should return Xmf\\Pagination\\PaginatedResult\<U\> but returns Xmf\\Pagination\\PaginatedResult\<mixed\>\.$#'
@@ -1921,10 +2833,16 @@ parameters:
 			path: src/Permissions/CapabilityPermissionService.php
 
 		-
-			message: '#^Cannot cast mixed to string\.$#'
-			identifier: cast.string
+			message: '#^Class XoopsGrouppermHandler referenced with incorrect case\: XoopsGroupPermHandler\.$#'
+			identifier: class.nameCase
 			count: 1
-			path: src/Permissions/GroupPermissionMatrixSynchronizer.php
+			path: src/Permissions/CoreGroupPermissionGateway.php
+
+		-
+			message: '#^Call to an undefined method XoopsGrouppermHandler\:\:deleteByModule\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Permissions/ItemPermission.php
 
 		-
 			message: '#^Call to an undefined method object\:\:getGroups\(\)\.$#'
@@ -1933,27 +2851,9 @@ parameters:
 			path: src/Permissions/ItemPermission.php
 
 		-
-			message: '#^Call to an undefined method object\:\:getVar\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/Permissions/ItemPermission.php
-
-		-
-			message: '#^Cannot call method getByDirname\(\) on XoopsObjectHandler\|false\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Permissions/ItemPermission.php
-
-		-
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1
-			path: src/Permissions/ItemPermission.php
-
-		-
-			message: '#^Class XoopsGroupPermHandler referenced with incorrect case\: XoopsGrouppermHandler\.$#'
-			identifier: class.nameCase
-			count: 3
 			path: src/Permissions/ItemPermission.php
 
 		-
@@ -2115,7 +3015,7 @@ parameters:
 		-
 			message: '#^Cannot cast mixed to string\.$#'
 			identifier: cast.string
-			count: 4
+			count: 3
 			path: src/Permissions/PermissionWorkbench.php
 
 		-
@@ -2123,6 +3023,36 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/Permissions/PermissionWorkbench.php
+
+		-
+			message: '#^Method Xmf\\Plugin\\PluginManager\:\:wireAttributes\(\) has parameter \$ref with generic class ReflectionClass but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: src/Plugin/PluginManager.php
+
+		-
+			message: '#^Parameter \#1 \$callback of static method Closure\:\:fromCallable\(\) expects callable\(\)\: mixed, array\{Xmf\\Plugin\\PluginInterface\|null, non\-empty\-string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Plugin/PluginManager.php
+
+		-
+			message: '#^Method Xmf\\Presentation\\BlockProviderInterface\:\:form\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Presentation/BlockProviderInterface.php
+
+		-
+			message: '#^Method Xmf\\Presentation\\BlockProviderInterface\:\:show\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Presentation/BlockProviderInterface.php
+
+		-
+			message: '#^Method Xmf\\Presentation\\BlockProviderInterface\:\:show\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Presentation/BlockProviderInterface.php
 
 		-
 			message: '#^Method Xmf\\Presentation\\DataTable\:\:normaliseRow\(\) should return array\<string, mixed\> but returns array\<mixed, mixed\>\.$#'
@@ -2135,6 +3065,138 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: src/Presentation/DataTable.php
+
+		-
+			message: '#^Cannot call method getVar\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Presentation/ObjectTable.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Presentation/ObjectTable.php
+
+		-
+			message: '#^Method Xmf\\Presentation\\ObjectTable\:\:__construct\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Presentation/ObjectTable.php
+
+		-
+			message: '#^Parameter \#1 \$string of function htmlspecialchars expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Presentation/ObjectTable.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Presentation/Resource/ResourceForm.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceForm\:\:\$customRules \(array\<string, list\<Xmf\\Validation\\RuleInterface\>\>\) does not accept non\-empty\-array\<string, array\<int\<0, max\>\|string, Xmf\\Validation\\RuleInterface\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceForm.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceForm\:\:\$hidden \(list\<string\>\) does not accept array\<int\<0, max\>\|string, string\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceForm.php
+
+		-
+			message: '#^Anonymous function should return array but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Call to an undefined method XoopsObject\:\:getValues\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Method Xmf\\Presentation\\Resource\\ResourceListing\:\:columns\(\) has parameter \$columns with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(mixed\)\: mixed\)\|null, Closure\(XoopsObject\)\: array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Parameter \#1 \$items of static method Xmf\\Pagination\\PaginatedResult\<mixed\>\:\:fromArray\(\) expects list\<array\>, array\<array\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Parameter \#1 \$result of method Xmf\\Presentation\\DataTable\:\:data\(\) expects Xmf\\Pagination\\PaginatedResult\<array\<string, mixed\>\|object\>, Xmf\\Pagination\\PaginatedResult\<array\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceListing\:\:\$bulkActions \(list\<Xmf\\Presentation\\BulkAction\>\) does not accept array\<int\<0, max\>\|string, Xmf\\Presentation\\BulkAction\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceListing\:\:\$columns \(list\<Xmf\\Presentation\\Column\>\|null\) does not accept array\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceListing\:\:\$hidden \(list\<string\>\) does not accept array\<int\<0, max\>\|string, string\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Property Xmf\\Presentation\\Resource\\ResourceListing\:\:\$searchable \(list\<string\>\) does not accept array\<int\<0, max\>\|string, string\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Presentation/Resource/ResourceListing.php
+
+		-
+			message: '#^Call to an undefined method XoopsObject\:\:isNew\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Presentation/SmartForm.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Presentation/SmartForm.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 2
+			path: src/Presentation/TableStateManager.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Presentation/TableStateManager.php
 
 		-
 			message: '#^Cannot access offset mixed on mixed\.$#'
@@ -2155,10 +3217,412 @@ parameters:
 			path: src/ProxyCheck.php
 
 		-
+			message: '#^Binary operation "\." between '' '' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Binary operation "\." between ''\('' and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Binary operation "\." between mixed and '' '' results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 4
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Binary operation "\." between mixed and '' IN \(\:'' results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 6
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getOrder\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getSort\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Call to an undefined method CriteriaElement\:\:getStart\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''builder'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''column'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''condition'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''direction'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''on'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''params'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''sql'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''table'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access offset ''type'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot access property \$value on mixed\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Cannot call method buildWhereClauses\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:__call\(\) has parameter \$arguments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:buildBasicWhere\(\) has parameter \$where with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:execute\(\) should return list\<array\<string, mixed\>\> but returns list\<array\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:getBindings\(\) should return array\<string, mixed\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:getEagerLoads\(\) should return array\<string, Closure\|null\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Method Xmf\\Query\\QueryBuilder\:\:whereIn\(\) has parameter \$values with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#1 \$column of method Xmf\\Query\\QueryBuilder\:\:orderBy\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#1 \$limit of method Xmf\\Query\\QueryBuilder\:\:limit\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#1 \$where of method Xmf\\Query\\QueryBuilder\:\:buildBasicWhere\(\) expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, list given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$dir of method Xmf\\Query\\QueryBuilder\:\:orderBy\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Parameter \#2 \$offset of method Xmf\\Query\\QueryBuilder\:\:limit\(\) expects int, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$binds type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$columns type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$eagerLoad type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$groupBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$having type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$joins type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$macros type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$orderBy type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Property Xmf\\Query\\QueryBuilder\:\:\$wheres type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
+			message: '#^Trying to invoke mixed but it''s not a callable\.$#'
+			identifier: callable.nonCallable
+			count: 1
+			path: src/Query/QueryBuilder.php
+
+		-
 			message: '#^Parameter \#1 \$length of function random_bytes expects int\<1, max\>, int given\.$#'
 			identifier: argument.type
 			count: 2
 			path: src/Random.php
+
+		-
+			message: '#^Cannot access offset ''data_type'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Cannot access offset ''maxlength'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Cannot access offset ''options'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Cannot access offset ''value'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Method Xmf\\Reflection\\FieldDefinitionReader\:\:getFieldTypes\(\) should return array\<string, int\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Method Xmf\\Reflection\\FieldDefinitionReader\:\:readFromObject\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Method Xmf\\Reflection\\FieldDefinitionReader\:\:readFromObject\(\) should return array\<string, array\{value\: mixed, data_type\: int, maxlength\: int, options\: array\}\> but returns array\<array\{value\: mixed, data_type\: mixed, maxlength\: mixed, options\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Reflection/FieldDefinitionReader.php
+
+		-
+			message: '#^Trait Xmf\\Repository\\EntityBridge is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Repository/EntityBridge.php
+
+		-
+			message: '#^Cannot cast mixed to float\.$#'
+			identifier: cast.double
+			count: 1
+			path: src/Repository/EntityMetadata.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: src/Repository/EntityMetadata.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Repository/EntityMetadata.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 2
+			path: src/Repository/EntityRepository.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 3
+			path: src/Repository/EntityRepository.php
+
+		-
+			message: '#^Class Xmf\\Repository\\EntityRepository implements generic interface Xmf\\Repository\\RepositoryInterface but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: src/Repository/EntityRepository.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:fetchArray\(\) expects mysqli_result, mysqli_result\|true given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Repository/EntityRepository.php
+
+		-
+			message: '#^Parameter \#1 \$result of method XoopsDatabase\:\:freeRecordSet\(\) expects mysqli_result, mysqli_result\|true given\.$#'
+			identifier: argument.type
+			count: 3
+			path: src/Repository/EntityRepository.php
+
+		-
+			message: '#^Class Xmf\\Repository\\Repository implements generic interface Xmf\\Repository\\RepositoryInterface but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: src/Repository/Repository.php
+
+		-
+			message: '#^Method Xmf\\Repository\\Repository\:\:findAll\(\) should return array\<object\> but returns array\.$#'
+			identifier: return.type
+			count: 2
+			path: src/Repository/Repository.php
+
+		-
+			message: '#^Parameter \#1 \$id of method XoopsPersistableObjectHandler\:\:get\(\) expects int, int\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Repository/Repository.php
+
+		-
+			message: '#^Method Xmf\\Repository\\RepositoryInterface\:\:findAll\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Repository/RepositoryInterface.php
+
+		-
+			message: '#^Trait Xmf\\Repository\\TemporalQueryTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Repository/TemporalQueryTrait.php
+
+		-
+			message: '#^Trait Xmf\\Repository\\TreeHandlerTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Repository/TreeHandlerTrait.php
+
+		-
+			message: '#^Trait Xmf\\Repository\\ValidatingHandlerTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: src/Repository/ValidatingHandlerTrait.php
 
 		-
 			message: '#^Binary operation "&" between int and mixed results in an error\.$#'
@@ -2257,18 +3721,6 @@ parameters:
 			path: src/Request.php
 
 		-
-			message: '#^PHPDoc tag @var with type array\<string\> is not subtype of native type null\.$#'
-			identifier: varTag.nativeType
-			count: 1
-			path: src/Request.php
-
-		-
-			message: '#^Parameter \#1 \$string of function strtoupper expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 4
-			path: src/Request.php
-
-		-
 			message: '#^Parameter \#2 \$mask of static method Xmf\\Request\:\:get\(\) expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 2
@@ -2287,10 +3739,199 @@ parameters:
 			path: src/Request.php
 
 		-
+			message: '#^Method Xmf\\Routing\\Dispatch\\ControllerDispatcher\:\:resolveHandler\(\) should return callable\(\)\: mixed but returns array\{mixed, string\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/Dispatch/ControllerDispatcher.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Routing/Matcher/ArrayRouter.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 6
+			path: src/Routing/SlugResolver/DbSlugResolver.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 12
+			path: src/Routing/SlugResolver/DbSlugResolver.php
+
+		-
+			message: '#^Method Xmf\\Routing\\SlugResolver\\DbSlugResolver\:\:findBySlug\(\) should return array\<string, mixed\>\|null but returns array\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/SlugResolver/DbSlugResolver.php
+
+		-
+			message: '#^Method Xmf\\Routing\\SlugResolver\\DbSlugResolver\:\:findCanonicalRow\(\) should return array\<string, mixed\>\|null but returns array\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/SlugResolver/DbSlugResolver.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Routing/Xoops/LegacyUrlBridgeMiddleware.php
+
+		-
+			message: '#^Method Xmf\\Routing\\Xoops\\Smarty\\SmartyRoutePlugin\:\:render\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Routing/Xoops/Smarty/SmartyRoutePlugin.php
+
+		-
+			message: '#^Parameter \#2 \$parameters of method Xmf\\Routing\\UrlGeneratorInterface\:\:generate\(\) expects array\<string, mixed\>, array\<string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/Smarty/SmartyRoutePlugin.php
+
+		-
+			message: '#^Binary operation "\." between mixed and '' 405 Method Not…'' results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: src/Routing/Xoops/XoopsFrontController.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Routing/Xoops/XoopsFrontController.php
+
+		-
+			message: '#^Anonymous function should return Xmf\\Routing\\RouteRegistrarInterface but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Anonymous function should return Xmf\\Routing\\RouterInterface but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Anonymous function should return Xmf\\Routing\\SlugResolver\\SlugResolverInterface but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Anonymous function should return Xmf\\Routing\\UrlGeneratorInterface but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Call to function is_array\(\) with false will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 3
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 3
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#1 \$db of class Xmf\\Routing\\SlugResolver\\DbSlugResolver constructor expects XoopsDatabase, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#1 \$reservedPaths of class Xmf\\Routing\\Matcher\\ArrayRouter constructor expects Xmf\\Routing\\Support\\ReservedPathRegistry\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#1 \$router of class Xmf\\Routing\\Xoops\\XoopsFrontController constructor expects Xmf\\Routing\\RouterInterface, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#2 \$arguments of class Xmf\\Routing\\Dispatch\\ControllerDispatcher constructor expects Xmf\\Routing\\Dispatch\\ArgumentResolverInterface, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#2 \$defaultContext of class Xmf\\Routing\\Matcher\\ArrayRouter constructor expects Xmf\\Routing\\RouteContext\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Parameter \#2 \$dispatcher of class Xmf\\Routing\\Xoops\\XoopsFrontController constructor expects Xmf\\Routing\\Dispatch\\ControllerDispatcher, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: src/Routing/Xoops/XoopsServiceProvider.php
+
+		-
+			message: '#^Property Xmf\\Seo\\MetaGenerator\:\:\$shortUrl is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: src/Seo/MetaGenerator.php
+
+		-
+			message: '''
+				#^PHPDoc tag @context has invalid value \(\(the hosted xoops\-context\.jsonld URL\) is added here, never by
+				providers\. See RFC\-002\.\)\: Unexpected token "hosted", expected '\)' at offset 255 on line 5$#
+			'''
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/Seo/StructuredData/GraphCompiler.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_unique expects an array of values castable to string, array\<mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Seo/StructuredData/GraphCompiler.php
+
+		-
+			message: '#^Method Xmf\\Service\\NullServiceProvider\:\:__call\(\) has parameter \$arguments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Service/NullServiceProvider.php
+
+		-
+			message: '#^Method Xmf\\Service\\PluginInterface\:\:getCapabilities\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Service/PluginInterface.php
+
+		-
+			message: '#^Property Xmf\\Service\\ServiceManager\:\:\$modes is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: src/Service/ServiceManager.php
+
+		-
 			message: '#^Parameter \#2 \$encoding of function mb_strtolower expects string\|null, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/StopWords.php
+
+		-
+			message: '#^Parameter \#1 \$entries of class Xmf\\Template\\TemplateManifest constructor expects array\<string, array\{source\: ''db''\|''file'', path\: string\}\>, array\<string, array\{source\: string, path\: string\}\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Template/TemplateManifest.php
 
 		-
 			message: '#^Method Xmf\\Ulid\:\:toBinary\(\) should return string but returns string\|false\.$#'
@@ -2311,6 +3952,30 @@ parameters:
 			path: src/Uuid.php
 
 		-
+			message: '#^Parameter \#1 \$address of static method Xmf\\ValueObject\\IpAddress\:\:tryFrom\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/ValueObject/IpAddress.php
+
+		-
+			message: '#^Method Xmf\\ValueObject\\Money\:\:jsonSerialize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/ValueObject/Money.php
+
+		-
+			message: '#^Method Xmf\\ValueObject\\Status\:\:label\(\) should return string but returns mixed\.$#'
+			identifier: return.type
+			count: 1
+			path: src/ValueObject/Status.php
+
+		-
+			message: '#^Method Xmf\\ValueObject\\Url\:\:queryParams\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/ValueObject/Url.php
+
+		-
 			message: '#^Trait Xmf\\Versioning\\VersionableTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1
@@ -2319,18 +3984,6 @@ parameters:
 		-
 			message: '#^Call to an undefined method object\:\:triggerEvent\(\)\.$#'
 			identifier: method.notFound
-			count: 1
-			path: src/Yaml.php
-
-		-
-			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Yaml.php
-
-		-
-			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) should return array\|bool but returns mixed\.$#'
-			identifier: return.type
 			count: 1
 			path: src/Yaml.php
 
@@ -2347,19 +4000,13 @@ parameters:
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:logError\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: src/Yaml.php
-
-		-
-			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) return type has no value type specified in iterable type array\.$#'
+			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) should return array\|false but returns array\|bool\.$#'
+			message: '#^Method Xmf\\Yaml\:\:loadWrapped\(\) should return array\|bool but returns mixed\.$#'
 			identifier: return.type
 			count: 1
 			path: src/Yaml.php
@@ -2377,13 +4024,25 @@ parameters:
 			path: src/Yaml.php
 
 		-
-			message: '#^Method Xmf\\Yaml\:\:saveWrapped\(\) has parameter \$var with no value type specified in iterable type array\.$#'
+			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Yaml.php
 
 		-
+			message: '#^Method Xmf\\Yaml\:\:readWrapped\(\) should return array\|false but returns array\|bool\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Yaml.php
+
+		-
 			message: '#^Method Xmf\\Yaml\:\:save\(\) has parameter \$var with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/Yaml.php
+
+		-
+			message: '#^Method Xmf\\Yaml\:\:saveWrapped\(\) has parameter \$var with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: src/Yaml.php

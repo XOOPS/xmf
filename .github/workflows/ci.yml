@@ -16,19 +16,17 @@ jobs:
       matrix:
         include:
           # Lowest supported dependencies test
-          - php: "8.2"
+          - php: "8.4"
             deps: "lowest"
           # Standard tests across all supported versions
-          - php: "8.2"
-          - php: "8.3"
           - php: "8.4"
           - php: "8.5"
           - php: "8.6"
           # Coverage run
-          - php: "8.3"
+          - php: "8.4"
             coverage: true
           # Include NTFS junction handling in the combined coverage report.
-          - php: "8.3"
+          - php: "8.4"
             coverage: true
             os: windows-latest
 
@@ -90,6 +88,7 @@ jobs:
           composer test
           composer test:i18n
           composer test:xoops
+          composer test:v2
 
       - name: Run tests with coverage
         if: ${{ matrix.coverage }}
@@ -97,10 +96,11 @@ jobs:
           php vendor/bin/phpunit --colors=always --coverage-clover build/logs/clover.xml
           php vendor/bin/phpunit --configuration=phpunit-i18n.xml.dist --colors=always --coverage-filter src --coverage-clover build/logs/clover-i18n.xml
           php vendor/bin/phpunit --configuration=phpunit-xoops.xml.dist --colors=always --coverage-filter src --coverage-clover build/logs/clover-xoops.xml
+          php vendor/bin/phpunit --configuration=phpunit-v2.xml.dist --colors=always --coverage-filter src --coverage-clover build/logs/clover-v2.xml
 
       - name: Upload coverage to Codecov
         if: ${{ matrix.coverage }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: build/logs/clover.xml,build/logs/clover-i18n.xml,build/logs/clover-xoops.xml
+          files: build/logs/clover.xml,build/logs/clover-i18n.xml,build/logs/clover-xoops.xml,build/logs/clover-v2.xml
           fail_ci_if_error: false

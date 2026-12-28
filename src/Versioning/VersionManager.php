@@ -14,6 +14,11 @@ declare(strict_types=1);
 
 namespace Xmf\Versioning;
 
+use Xmf\Event\EventBus;
+use Xmf\Versioning\Event\VersionCreated;
+use Xmf\Versioning\Event\VersionPruned;
+use Xmf\Versioning\Event\VersionRestored;
+
 /**
  * Manages content version snapshots for versionable Data Objects.
  *
@@ -21,10 +26,8 @@ namespace Xmf\Versioning;
  * module developer, not implicit on every save. All modules share one table,
  * so entity types need a unique name, for example 'publisher.item'.
  *
- * XMF 2.0 adds events through an optional second constructor argument.
- *
  * Usage:
- *   $vm = new VersionManager($db);
+ *   $vm = new VersionManager($db, $eventBus);
  *   $snapshot = $vm->createVersion($article, 'Published v2');
  *   $history  = $vm->getHistory($article->getEntityType(), $article->getEntityId());
  *   $diff     = $vm->diff($snapshot1->id, $snapshot2->id);
@@ -32,7 +35,7 @@ namespace Xmf\Versioning;
  *   $handler->insert($article); // persist the restored state
  *
  * @tier     infrastructure
- * @requires XoopsDatabase
+ * @requires XoopsDatabase, EventBus (optional)
  */
 class VersionManager
 {
@@ -42,6 +45,7 @@ class VersionManager
 
     public function __construct(
         private readonly \XoopsDatabase $db,
+        private readonly ?EventBus $eventBus = null,
     ) {
     }
 
@@ -100,7 +104,7 @@ class VersionManager
         /** @var int $insertId */
         $insertId = $this->db->getInsertId();
 
-        return new VersionSnapshot(
+        $snapshot = new VersionSnapshot(
             id: $insertId,
             entityType: $entityType,
             entityId: $entityId,
@@ -110,6 +114,15 @@ class VersionManager
             createdBy: $createdBy,
             createdAt: $now,
         );
+
+        $this->eventBus?->dispatch(new VersionCreated(
+            entityType: $entityType,
+            entityId: $entityId,
+            versionNumber: $versionNumber,
+            label: $label,
+        ));
+
+        return $snapshot;
     }
 
     /**
@@ -263,9 +276,18 @@ class VersionManager
             throw new \InvalidArgumentException("Version {$snapshot->id} belongs to another entity");
         }
 
+        $current = $this->getLatestVersion($entity->getEntityType(), $entity->getEntityId());
+
         foreach ($snapshot->data as $field => $value) {
             $entity->setVar($field, $value, true);
         }
+
+        $this->eventBus?->dispatch(new VersionRestored(
+            entityType: $entity->getEntityType(),
+            entityId: $entity->getEntityId(),
+            fromVersion: $snapshot->versionNumber,
+            toVersion: $current !== null ? $current->versionNumber : 0,
+        ));
     }
 
     /**
@@ -314,7 +336,19 @@ class VersionManager
             return 0;
         }
 
-        return $this->db->getAffectedRows();
+        /** @var int $deleted */
+        $deleted = $this->db->getAffectedRows();
+
+        if ($deleted > 0) {
+            $this->eventBus?->dispatch(new VersionPruned(
+                entityType: $entityType,
+                entityId: $entityId,
+                prunedCount: $deleted,
+                keptCount: $keepLast,
+            ));
+        }
+
+        return $deleted;
     }
 
     /**

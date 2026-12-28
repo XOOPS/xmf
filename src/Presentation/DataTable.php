@@ -45,12 +45,43 @@ final class DataTable
         return $this;
     }
 
+    public function addColumn(Column $column): self
+    {
+        $this->columns[] = $column;
+
+        return $this;
+    }
+
+    /** @return list<Column> */
+    public function getColumns(): array
+    {
+        return $this->columns;
+    }
+
     /** @param list<Action> $actions */
     public function actions(array $actions): self
     {
         $this->actions = $actions;
 
         return $this;
+    }
+
+    public function addAction(Action $action): self
+    {
+        $this->actions[] = $action;
+
+        return $this;
+    }
+
+    /** @return list<Action> */
+    public function getActions(): array
+    {
+        return $this->actions;
+    }
+
+    public function isEmpty(): bool
+    {
+        return [] === $this->rows;
     }
 
     /** @param list<array<string, mixed>> $rows */
@@ -86,7 +117,7 @@ final class DataTable
 
     public function sort(string $column, string $direction = 'ASC'): self
     {
-        $allowed = [];
+        $allowed = [$this->idField]; // the usual order of a list, also without a column of its own
         foreach ($this->columns as $definition) {
             if ($definition->sortable) {
                 $allowed[] = $definition->sortField;
@@ -144,7 +175,7 @@ final class DataTable
             'sort' => ['column' => $this->sortColumn, 'direction' => $this->sortDirection],
             'pagination' => $this->pagination,
             'emptyMessage' => $this->emptyMessage,
-            'isEmpty' => [] === $this->rows,
+            'isEmpty' => $this->isEmpty(),
         ];
     }
 

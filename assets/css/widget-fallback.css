@@ -1,0 +1,99 @@
+/**
+ * XMF Widget Fallback CSS
+ *
+ * Provides basic styling for widget renderHtml() semantic output
+ * when no CSS framework (Bootstrap, Foundation, etc.) is loaded.
+ * These styles use .xmf-* BEM classes produced by renderHtml().
+ *
+ * When a CSS framework IS loaded, templates handle styling via
+ * framework classes — this file is not needed.
+ */
+
+/* Alert */
+.xmf-alert { padding: 0.75rem 1rem; margin: 1rem 0; border: 1px solid; border-radius: 4px; position: relative; }
+.xmf-alert--info { border-color: #0dcaf0; background: #cff4fc; color: #055160; }
+.xmf-alert--success { border-color: #198754; background: #d1e7dd; color: #0a3622; }
+.xmf-alert--warning { border-color: #ffc107; background: #fff3cd; color: #664d03; }
+.xmf-alert--danger { border-color: #dc3545; background: #f8d7da; color: #58151c; }
+.xmf-alert__close { position: absolute; top: 0.5rem; right: 0.75rem; border: none; background: none; font-size: 1.2rem; cursor: pointer; color: inherit; opacity: 0.65; }
+.xmf-alert__close:hover { opacity: 1; }
+
+/* Stat Card */
+.xmf-stat-card { border: 1px solid #dee2e6; border-radius: 4px; overflow: hidden; }
+.xmf-stat-card--primary { border-color: #0d6efd; }
+.xmf-stat-card--success { border-color: #198754; }
+.xmf-stat-card--warning { border-color: #ffc107; }
+.xmf-stat-card--danger { border-color: #dc3545; }
+.xmf-stat-card--info { border-color: #0dcaf0; }
+.xmf-stat-card__body { padding: 1rem; text-align: center; }
+.xmf-stat-card__title { font-size: 0.9rem; font-weight: 600; margin: 0 0 0.5rem; }
+.xmf-stat-card__value { font-size: 2rem; font-weight: 700; margin: 0; }
+.xmf-stat-card__value a { color: inherit; text-decoration: none; }
+.xmf-stat-card__value a:hover { text-decoration: underline; }
+
+/* Table */
+.xmf-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.xmf-table th, .xmf-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #dee2e6; text-align: left; }
+.xmf-table th { font-weight: 600; border-bottom-width: 2px; }
+.xmf-table--striped tbody tr:nth-child(odd) { background: #f8f9fa; }
+.xmf-table--hover tbody tr:hover { background: #e9ecef; }
+
+/* Hero */
+.xmf-hero { padding: 3rem 1rem; text-align: center; }
+.xmf-hero__heading { font-size: 2.5rem; font-weight: 700; margin: 0 0 0.5rem; }
+.xmf-hero__subheading { font-size: 1.2rem; color: #6c757d; margin: 0 0 1.5rem; }
+.xmf-hero__cta { display: inline-block; padding: 0.5rem 1.5rem; border: 1px solid #0d6efd; border-radius: 4px; color: #0d6efd; text-decoration: none; }
+.xmf-hero__cta:hover { background: #0d6efd; color: #fff; }
+
+/* CTA */
+.xmf-cta { padding: 2rem 1rem; text-align: center; background: #f8f9fa; border-radius: 4px; margin: 1rem 0; }
+.xmf-cta__heading { font-size: 1.5rem; font-weight: 700; margin: 0 0 1rem; }
+.xmf-cta__button { display: inline-block; padding: 0.5rem 1.5rem; background: #0d6efd; color: #fff; border-radius: 4px; text-decoration: none; }
+.xmf-cta__button:hover { background: #0b5ed7; }
+
+/* Testimonial */
+.xmf-testimonial { padding: 1.25rem 1.5rem; margin: 1rem 0; border-left: 4px solid #0d6efd; background: #f8f9fa; border-radius: 0 4px 4px 0; }
+.xmf-testimonial__text { font-style: italic; margin: 0 0 0.75rem; }
+.xmf-testimonial__author { display: flex; align-items: center; gap: 0.5rem; }
+.xmf-testimonial__name { font-weight: 600; }
+.xmf-testimonial__role { color: #6c757d; }
+.xmf-testimonial__image { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+
+/* Features */
+.xmf-features { padding: 2rem 0; }
+.xmf-features__item { margin-bottom: 1.5rem; }
+.xmf-features__icon { font-size: 2rem; margin-bottom: 0.5rem; }
+.xmf-features__title { font-weight: 600; margin: 0 0 0.25rem; }
+.xmf-features__text { color: #6c757d; }
+
+/* Counter */
+.xmf-counter { padding: 2rem 0; text-align: center; }
+.xmf-counter__item { display: inline-block; margin: 0 1.5rem; }
+.xmf-counter__value { font-size: 2.5rem; font-weight: 700; }
+.xmf-counter__label { color: #6c757d; }
+
+/* Pricing */
+.xmf-pricing { padding: 2rem 0; }
+.xmf-pricing__plan { border: 1px solid #dee2e6; border-radius: 4px; padding: 1.5rem; text-align: center; margin-bottom: 1rem; }
+.xmf-pricing__plan--highlighted { border-color: #0d6efd; box-shadow: 0 0 0 1px #0d6efd; }
+.xmf-pricing__name { font-weight: 600; font-size: 1.1rem; }
+.xmf-pricing__price { font-size: 2rem; font-weight: 700; margin: 0.5rem 0; }
+
+/* Accordion */
+.xmf-accordion { margin: 1rem 0; }
+.xmf-accordion__item { border: 1px solid #dee2e6; margin-bottom: -1px; }
+.xmf-accordion__heading { padding: 0.75rem 1rem; font-weight: 600; cursor: pointer; background: #f8f9fa; }
+.xmf-accordion__body { padding: 0.75rem 1rem; display: none; }
+.xmf-accordion__item--open .xmf-accordion__body { display: block; }
+
+/* Divider */
+.xmf-divider { margin: 2rem 0; border: none; border-top: 1px solid #dee2e6; }
+.xmf-divider--section { text-align: center; border: none; }
+.xmf-divider__text { background: #fff; padding: 0 1rem; color: #6c757d; position: relative; top: -0.75rem; }
+
+/* Tabs */
+.xmf-tabs__nav { display: flex; list-style: none; padding: 0; margin: 0 0 1rem; border-bottom: 1px solid #dee2e6; }
+.xmf-tabs__tab { padding: 0.5rem 1rem; cursor: pointer; border-bottom: 2px solid transparent; }
+.xmf-tabs__tab--active { border-bottom-color: #0d6efd; font-weight: 600; }
+.xmf-tabs__panel { display: none; }
+.xmf-tabs__panel--active { display: block; }

@@ -1,0 +1,19 @@
+{
+    "name": "test:hero",
+    "title": "Hero Banner",
+    "category": "layout",
+    "template": "hero.tpl",
+    "cacheTtl": 300,
+    "description": "A test hero widget",
+    "props": {
+        "title": { "type": "string", "default": "Welcome", "label": "Heading" },
+        "subtitle": { "type": "string", "default": "", "label": "Subheading" }
+    },
+    "variants": {
+        "centered": { "template": "hero-centered.tpl" },
+        "split": { "template": "hero-split.tpl", "props": { "alignment": "left" } }
+    },
+    "assets": { "css": ["hero.css"], "js": ["hero.js"] },
+    "cacheTags": ["test:content"],
+    "visibility": []
+}

@@ -1,3 +1,2 @@
 <?php
-    http_response_code(404);
-    exit;
+    header('HTTP/1.0 404 Not Found');

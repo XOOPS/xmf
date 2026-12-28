@@ -10,8 +10,8 @@ use Xmf\Presentation\FormatterInterface;
 final readonly class BooleanFormatter implements FormatterInterface
 {
     public function __construct(
-        private string $trueLabel,
-        private string $falseLabel,
+        private string $trueLabel = 'Yes',
+        private string $falseLabel = 'No',
     ) {
     }
 

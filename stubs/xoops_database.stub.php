@@ -80,6 +80,12 @@ class XoopsDatabase
     public function quote($str) {}
 
     /**
+     * @param string $sql
+     * @return bool
+     */
+    public function exec($sql) {}
+
+    /**
      * @return string
      */
     public function error() {}

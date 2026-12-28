@@ -1,0 +1,10 @@
+{
+    "name": "test:xbb-button",
+    "title": "XBB Button",
+    "category": "content",
+    "template": "button.tpl",
+    "attributes": {
+        "label": { "type": "string", "default": "Click me", "label": "Button Label" },
+        "url": { "type": "string", "default": "", "label": "Target URL" }
+    }
+}

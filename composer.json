@@ -19,22 +19,23 @@
     }
   ],
   "require": {
-    "php": "^8.2",
+    "php": "^8.4",
     "ext-mbstring": "*",
     "firebase/php-jwt": "^7.0",
     "kint-php/kint": "^6.0",
+    "psr/container": "^2.0",
+    "psr/event-dispatcher": "^1.0",
+    "psr/simple-cache": "^3.0",
     "symfony/yaml": "^6.0 || ^7.0",
+    "thunderer/shortcode": "^0.7.6",
     "webmozart/assert": "^1.11 || ^2.0"
   },
   "require-dev": {
+    "phparkitect/phparkitect": "^0.8.0",
     "phpstan/phpstan": "^2.3",
     "phpunit/phpunit": "^11.0",
     "roave/security-advisories": "dev-latest",
-    "squizlabs/php_codesniffer": "^3.11 || ^4.0"
-  },
-  "suggest": {
-    "ext-intl": "Script detection for the text direction of a locale",
-    "punic/punic": "Full CLDR plural rules; without it XMF uses a built-in table"
+    "squizlabs/php_codesniffer": "^3.11"
   },
   "autoload": {
     "psr-4": {
@@ -47,7 +48,10 @@
       "/tests/unit/Module/fixtures/"
     ],
     "psr-4": {
-      "Xmf\\Test\\": "tests/unit/",
+      "Xmf\\Test\\": [
+        "tests/unit/",
+        "tests/v2/"
+      ],
       "Xmf\\Tests\\": "tests/"
     }
   },
@@ -69,8 +73,10 @@
       "@analyse",
       "@test",
       "@test:i18n",
-      "@test:xoops"
-    ]
+      "@test:xoops",
+      "@test:v2"
+    ],
+    "test:v2": "phpunit --configuration=phpunit-v2.xml.dist --colors=always"
   },
   "scripts-descriptions": {
     "test": "Run unit tests",
@@ -85,11 +91,6 @@
     "sort-packages": true,
     "optimize-autoloader": true,
     "preferred-install": "dist"
-  },
-  "extra": {
-    "branch-alias": {
-      "dev-master": "1.6.x-dev"
-    }
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -111,5 +112,14 @@
       "type": "custom",
       "url": "https://xoops.org/modules/donations/"
     }
-  ]
+  ],
+  "suggest": {
+    "ext-intl": "Script detection for the text direction of a locale",
+    "punic/punic": "Full CLDR plural rules; without it XMF uses a built-in table"
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-2.0.x": "2.0.x-dev"
+    }
+  }
 }
