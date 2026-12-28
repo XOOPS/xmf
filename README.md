@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/XOOPS/xmf/actions"><img src="https://img.shields.io/github/actions/workflow/status/XOOPS/xmf/ci.yml?branch=master&label=CI&logo=github" alt="CI Status" /></a>
+  <a href="https://github.com/XOOPS/xmf/actions"><img src="https://img.shields.io/github/actions/workflow/status/XOOPS/xmf/ci.yml?branch=2.0.x&label=CI&logo=github" alt="CI Status" /></a>
   <a href="https://scrutinizer-ci.com/g/XOOPS/xmf/"><img src="https://img.shields.io/scrutinizer/quality/g/XOOPS/xmf/master?logo=scrutinizer" alt="Scrutinizer" /></a>
   <a href="https://packagist.org/packages/xoops/xmf"><img src="https://img.shields.io/packagist/v/xoops/xmf?label=stable&logo=packagist" alt="Packagist Version" /></a>
   <a href="https://packagist.org/packages/xoops/xmf"><img src="https://img.shields.io/packagist/dt/xoops/xmf?logo=packagist&color=blue" alt="Downloads" /></a>

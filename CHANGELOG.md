@@ -1,6 +1,6 @@
 # XMF ChangeLog
 
-## [Unreleased]
+## [2.0.0-alpha1] - 2026-12-28
 
 XMF 2.0 is for XOOPS 4.0 and needs PHP 8.4. XOOPS 2.7 stays on XMF 1.6, XOOPS 2.8 on XMF 1.8. This is an alpha: names and methods can still change.
 
