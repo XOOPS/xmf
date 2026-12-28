@@ -138,7 +138,7 @@ final class FormBinder
                 20,
                 $strValue,
             ),
-            'checkbox' => self::createCheckbox($field, $value),
+            'checkbox' => XoopsFormBridge::createCheckbox($field, $value),
             default => new \XoopsFormText(
                 $field->getLabel(),
                 $field->getName(),
@@ -147,18 +147,6 @@ final class FormBinder
                 $strValue,
             ),
         };
-    }
-
-    /**
-     * Create a checkbox with the value 1. A box without a check sends nothing, see bindRequest().
-     */
-    private static function createCheckbox(FieldInterface $field, mixed $value): \XoopsFormCheckBox
-    {
-        $element = new \XoopsFormCheckBox($field->getLabel(), $field->getName(), $value ? 1 : null);
-        $yes = defined('_YES') ? constant('_YES') : null;
-        $element->addOption(1, is_string($yes) ? $yes : 'Yes');
-
-        return $element;
     }
 
     /**

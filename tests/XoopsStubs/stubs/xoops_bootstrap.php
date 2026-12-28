@@ -482,6 +482,12 @@ if (!class_exists('XoopsDatabase')) {
     }
 }
 
+if (!class_exists('XoopsMySQLDatabase')) {
+    abstract class XoopsMySQLDatabase extends XoopsDatabase
+    {
+    }
+}
+
 if (!class_exists('XoopsDatabaseFactory')) {
     class XoopsDatabaseFactory
     {

@@ -12,9 +12,6 @@ final class OldPermissionTableTest extends TestCase
 {
     public function testTheTableGetsItsNewColumnWhenItIsRead(): void
     {
-        if (!class_exists('XoopsMySQLDatabase', false)) {
-            eval('abstract class XoopsMySQLDatabase extends XoopsDatabase {}');
-        }
         $db = new class extends \XoopsMySQLDatabase {
             public bool $hasItem = false;
             /** @var list<string> */

@@ -119,8 +119,10 @@ final class XoopsFormBridge
 
     /**
      * Create a checkbox with the value 1. A box without a check sends nothing, see extractFormData().
+     *
+     * @internal for this class and FormBinder
      */
-    private static function createCheckbox(FieldInterface $field, mixed $value): \XoopsFormCheckBox
+    public static function createCheckbox(FieldInterface $field, mixed $value): \XoopsFormCheckBox
     {
         $element = new \XoopsFormCheckBox($field->getLabel(), $field->getName(), $value ? 1 : null);
         $yes = defined('_YES') ? constant('_YES') : null;

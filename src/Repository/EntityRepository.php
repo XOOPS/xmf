@@ -321,24 +321,9 @@ class EntityRepository implements RepositoryInterface
         $pkCol = $this->meta->getPrimaryKeyColumn();
         $pkValue = $currentRow[$pkCol];
         $table = $this->prefixedTable();
-// Snapshot-based dirty detection
         $snapshot = $this->snapshots[$entity] ?? null;
-        $dirtyColumns = [];
-        if ($snapshot !== null) {
-            foreach ($currentRow as $col => $value) {
-                if ($col === $pkCol) {
-                    continue;
-                }
-                // Use loose comparison for DB type coercion (int vs string from DB)
-                if (!array_key_exists($col, $snapshot) || $snapshot[$col] != $value) {
-                    $dirtyColumns[$col] = $value;
-                }
-            }
-        } else {
-        // No snapshot — update all non-PK columns
-            $dirtyColumns = $currentRow;
-            unset($dirtyColumns[$pkCol]);
-        }
+        $dirtyColumns = $this->changedColumns($currentRow, $snapshot);
+        unset($dirtyColumns[$pkCol]);
 
         // Nothing changed — skip SQL
         if ($dirtyColumns === []) {
@@ -362,6 +347,25 @@ class EntityRepository implements RepositoryInterface
         if ($onlyIfUnchanged && $this->db->getAffectedRows() < 1) {
             throw new OptimisticLockException($entity::class, is_scalar($pkValue) ? (string) $pkValue : '');
         }
+    }
+
+    /**
+     * @param array<string, mixed>      $row
+     * @param array<string, mixed>|null $snapshot null = not read with this repository, so every column counts
+     * @return array<string, mixed>
+     */
+    private function changedColumns(array $row, ?array $snapshot): array
+    {
+        if ($snapshot === null) {
+            return $row;
+        }
+
+        // Loose comparison, because the database gives texts for numbers
+        return array_filter(
+            $row,
+            static fn(mixed $value, string $col): bool => !array_key_exists($col, $snapshot) || $snapshot[$col] != $value,
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /** The text of the database can hold values of the row, so it is not a part of the message. */
