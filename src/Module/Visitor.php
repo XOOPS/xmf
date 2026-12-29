@@ -89,6 +89,7 @@ final class Visitor
 
     /**
      * Has one of the groups of this visitor the right? Administrators of the module have all rights.
+     * An item below 1 does not exist, so nobody has a right on it.
      *
      * @param string $right   name of the right in the permissions of the module
      * @param int    $item    for a right on single entries, such as a category
@@ -96,16 +97,16 @@ final class Visitor
      */
     public function may(string $right, int $item = 1, string $dirname = ''): bool
     {
+        if ($item < 1) {
+            // The core would take 0 for "any entry". A number that is missing in a request must not open a door.
+            return false;
+        }
         $module = $this->module($dirname);
         if ($module === null) {
             return false;
         }
         if ($this->isAdmin($dirname)) {
             return true;
-        }
-        if ($item < 1) {
-            // The core would take 0 for "any entry". A number that is missing in a request must not open a door.
-            return false;
         }
 
         /** @var \XoopsGrouppermHandler $rights */
