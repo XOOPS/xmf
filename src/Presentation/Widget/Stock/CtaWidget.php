@@ -97,11 +97,11 @@ class CtaWidget extends AbstractWidget implements RenderableWidgetInterface
             default   => 'background:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);color:#fff;',
         };
         if ($bgImage !== '') {
-            $bgStyle = 'background:linear-gradient(rgba(37,99,235,0.85),rgba(124,58,237,0.85)),url(' . $bgImage . ') center/cover no-repeat;color:#fff;';
+            $bgStyle = 'background:linear-gradient(rgba(37,99,235,0.92),rgba(124,58,237,0.92)),url(' . $bgImage . ') center/cover no-repeat;color:#fff;';
         }
 
         $textColor = str_contains($bgStyle, 'color:#fff') ? '#fff' : '#0f172a';
-        $descColor = $textColor === '#fff' ? 'rgba(255,255,255,0.8)' : '#64748b';
+        $descColor = $textColor === '#fff' ? '#fff' : '#475569';
         $btnBg     = $textColor === '#fff' ? '#fff' : '#2563eb';
         $btnColor  = $textColor === '#fff' ? '#2563eb' : '#fff';
 

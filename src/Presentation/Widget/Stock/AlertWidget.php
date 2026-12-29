@@ -72,7 +72,7 @@ class AlertWidget extends AbstractWidget implements RenderableWidgetInterface
         };
 
         $dismissBtn = $dismissible
-            ? ' <button type="button" class="xmf-alert__close" style="float:right;border:none;background:none;font-size:1.2rem;cursor:pointer;color:inherit;" aria-label="Close">&times;</button>'
+            ? ' <button type="button" class="xmf-alert__close" onclick="this.parentNode.remove()" style="float:right;border:none;background:none;font-size:1.2rem;cursor:pointer;color:inherit;" aria-label="Close">&times;</button>'
             : '';
 
         return '<div class="xmf-alert xmf-alert--' . $type . '" role="alert" style="padding:0.75rem 1rem;margin:1rem 0;border:1px solid;border-radius:4px;' . $colors . '">'

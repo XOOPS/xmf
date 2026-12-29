@@ -14,11 +14,15 @@ declare(strict_types=1);
 
 namespace Xmf\Presentation\Widget;
 
+use Xmf\Presentation\Widget\Choice\Choice;
+
 /** @tier extended */
 final readonly class PropDefinition
 {
     /**
-     * @param list<string> $options
+     * @param array<int|string, string> $options stored value => text of a select field.
+     *                                           In a list like ['list', 'grid'], the texts are the values.
+     * @param string|null               $choices a ChoiceProviderInterface, for choices that are not known here
      */
     public function __construct(
         public string $name,
@@ -31,6 +35,35 @@ final readonly class PropDefinition
         public ?int $minLength = null,
         public ?int $maxLength = null,
         public array $options = [],
+        public ?string $choices = null,
     ) {
+    }
+
+    /**
+     * The fixed options, as value and text.
+     *
+     * @return list<Choice>
+     */
+    public function optionChoices(): array
+    {
+        $choices = [];
+        foreach ($this->options as $value => $label) {
+            $choices[] = new Choice(array_is_list($this->options) ? $label : (string) $value, $label);
+        }
+
+        return $choices;
+    }
+
+    /**
+     * Forms of XMF 2.0.0 Alpha 1 have stored the text of an option, "Primary" and not "primary".
+     *
+     * @param string $stored a stored value
+     * @return string the value of the option with this text, or $stored
+     */
+    public function optionValue(string $stored): string
+    {
+        $values = array_column($this->optionChoices(), 'value', 'label');
+
+        return in_array($stored, $values, true) ? $stored : ($values[$stored] ?? $stored);
     }
 }

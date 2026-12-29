@@ -6,13 +6,21 @@
 
 * `Repository\EntityRepository::saveIfUnchanged()` saves only when nobody has changed the same columns since the entity was read. Otherwise it throws an `OptimisticLockException`. Before, the second of two members who pressed the same button at the same time replaced the change of the first one.
 
+* A widget field can read its choices from a class: `#[Prop(type: 'int', choices: CompetitionChoices::class)]`, or `"choices"` in a manifest. The class implements `Presentation\Widget\Choice\ChoiceProviderInterface`, and `WidgetRegistry::choiceProvider()` gives it to an editor. So a field shows "Riverside Soccer League" instead of 1.
+* `WidgetRenderer::usableVariants()` names the variants that change something. Without a template engine, a variant with only a template has no effect.
+* `ContentWidget` has a description for its picture.
+
 ### Changed
 
+* `PropDefinition::$options` keeps the stored values as keys. Before, only the texts were left, so a form stored "Primary" where the widget expected "primary". `optionChoices()` gives both, and `PropSchema::validate()` compares the values. A text that was stored by the first alpha is read as its value.
+* `AccordionWidget` uses `<details>`, so it opens with the keyboard and needs no script. Style sheets and scripts that used the `data-acc-*` attributes have to use `details` and `summary`.
 * `EntityRepository::save()` and `Repository::save()` throw a `RuntimeException` when a row was not stored. Before, nobody noticed it, and the events were sent.
 * `Bridge\HandlerToRepositoryBridge::get()` finds nothing for a key that is no number. Before, it read a ULID as a number and could return another record.
 
 ### Bug Fixes
 
+* `ContentWidget` shows its subtitle and its picture, and the close button of `AlertWidget` closes the message.
+* The texts of the counter, call to action and footer widgets have enough contrast (WCAG AA).
 * A checkbox of `Form\FormBuilder` is a checkbox in the form. It was a hidden field, or a list without choices, so nobody could change it.
 * `Permissions\CapabilityAssignmentStore` repairs a table that an XMF 2.0 from before the first alpha has created. Without the repair, members lost the rights of their groups.
 

@@ -99,8 +99,8 @@ class CounterWidget extends AbstractWidget implements RenderableWidgetInterface
             default   => 'color:#2563eb;',
         };
         $labelColor = match ($bg) {
-            'dark', 'primary' => 'color:rgba(255,255,255,0.7);',
-            default           => 'color:#64748b;',
+            'dark', 'primary' => 'color:#fff;',
+            default           => 'color:#475569;',
         };
 
         $html = '<div class="xmf-counter" style="' . $sectionBg . 'padding:3.5rem 2rem;font-family:system-ui,-apple-system,sans-serif;">';

@@ -39,4 +39,15 @@ final class ContentWidgetTest extends TestCase
     #[Test] public function getDataDefaults(): void { $d = $this->makeWidget()->getData(); self::assertSame('', $d['title']); self::assertSame('', $d['text']); }
     #[Test] public function renderHtmlBem(): void { $w = $this->makeWidget(['title' => 'About Us', 'text' => 'Hello']); $h = $w->renderHtml($w->getData()); self::assertStringContainsString('xmf-content', $h); self::assertStringContainsString('xmf-content__title', $h); self::assertStringContainsString('xmf-content__text', $h); }
     #[Test] public function isNotFinal(): void { self::assertFalse((new \ReflectionClass(ContentWidget::class))->isFinal()); }
+
+    #[Test] public function showsTheSubtitleAndThePicture(): void
+    {
+        $w = $this->makeWidget(['title' => 'T', 'subtitle' => 'Since 1998', 'image' => 'a.svg?x="1"', 'imagePosition' => 'left', 'imageAlt' => 'A boat']);
+        $h = $w->renderHtml($w->getData());
+        self::assertStringContainsString('Since 1998', $h);
+        self::assertStringContainsString('src="a.svg?x=&quot;1&quot;" alt="A boat"', $h);
+        self::assertStringContainsString('xmf-content--image-left" style="display:flex;flex-wrap:wrap;flex-direction:row-reverse;', $h);
+        $w = $this->makeWidget(['title' => 'T']);
+        self::assertStringNotContainsString('<img', $w->renderHtml($w->getData()));
+    }
 }

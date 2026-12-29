@@ -22,6 +22,7 @@ use Xmf\Presentation\Widget\Attribute\WidgetCacheTag;
 use Xmf\Presentation\Widget\Attribute\WidgetVariant;
 use Xmf\Presentation\Widget\Attribute\WidgetLazy;
 use Xmf\Presentation\Widget\Attribute\WidgetVisibility;
+use Xmf\Presentation\Widget\Choice\ChoiceProviderInterface;
 use Xmf\Presentation\Widget\Event\WidgetRegistered;
 use Xmf\Presentation\Widget\Manifest\ManifestDiscovery;
 
@@ -170,6 +171,25 @@ final class WidgetRegistry
         foreach ($definitions as $def) {
             $this->register($def);
         }
+    }
+
+    /**
+     * The class that reads the choices of a field, or null when the field has none.
+     * It comes from the container when it is registered there. Otherwise it is created without arguments.
+     *
+     * @param string $widget name of the widget
+     * @param string $prop   name of the field
+     * @return ChoiceProviderInterface|null null also when the class does not exist any more
+     */
+    public function choiceProvider(string $widget, string $prop): ?ChoiceProviderInterface
+    {
+        $class = ($this->definition($widget)?->propSchema()->definitions()[$prop] ?? null)?->choices;
+        if ($class === null || !class_exists($class)) {
+            return null;
+        }
+        $provider = $this->container->has($class) ? $this->container->get($class) : new $class();
+
+        return $provider instanceof ChoiceProviderInterface ? $provider : null;
     }
 
     // --- Private helpers ---
