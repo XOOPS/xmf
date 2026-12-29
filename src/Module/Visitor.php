@@ -98,7 +98,7 @@ final class Visitor
             return true;
         }
 
-        /** @var \XoopsGrouppermHandler $rights */
+        /** @var \XoopsGroupPermHandler $rights */
         $rights = xoops_getHandler('groupperm');
 
         return $rights->checkRight($right, $item, $this->groups(), self::moduleId($module));

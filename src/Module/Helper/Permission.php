@@ -167,6 +167,11 @@ class Permission extends AbstractHelper
         );
         if (!$permission) {
             $helper = Helper::getHelper($this->dirname);
+            if ($helper === false) {
+                // The module is not active: it has no page to go to.
+                redirect_header(XOOPS_URL . '/', $time, $message);
+                exit;
+            }
             $helper->redirect($url, $time, $message);
         }
     }
