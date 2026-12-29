@@ -131,7 +131,7 @@ That order lets administrators grant an exception to a user by UID or username, 
 
 | Requirement | Version |
 |---|---|
-| PHP | 8.2+ |
+| PHP | 8.4+ |
 | XOOPS | 4.0 |
 | Composer | Required |
 
