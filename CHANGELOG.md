@@ -9,6 +9,12 @@
 ### Changed
 
 * XMF no longer asks for the class `Xoops` to find out whether it runs on XOOPS 2.6. So the core can use this name again. `Module\Admin::isXng()` is gone.
+* `Module\Visitor::may()` uses all rights: those of the groups and those of a single member.
+* `Auth\ModulePermissions` gets a `Visitor`.
+
+### Removed
+
+* `Auth\CurrentUserProvider`. Use `Module\Visitor::current()`. `new CurrentUserProvider()` without a user was always a guest, also for a member. For the address of the visitor, use `IPAddress::fromRequest()`.
 
 ## [2.0.0-alpha2] - 2026-12-28
 
