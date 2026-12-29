@@ -9,6 +9,7 @@ use Xmf\Http\Adr\HtmlResponder;
 use Xmf\Http\Adr\Payload;
 use Xmf\Http\FragmentNegotiator;
 use Xmf\Http\Message\HttpRequest;
+use Xmf\Http\Message\HttpResponse;
 use Xmf\Http\Middleware\CsrfCheckerInterface;
 use Xmf\Http\Middleware\CsrfGuard;
 use Xmf\Http\Middleware\SilenceDebugLogger;
@@ -165,6 +166,35 @@ final class FragmentContractTest extends TestCase
         );
 
         self::assertSame(403, $response->status);
+    }
+
+    public function testCsrfGuardTakesTheTokenFromHeaderOrForm(): void
+    {
+        $checker = new class implements CsrfCheckerInterface {
+            /** @var list<string> */
+            public array $tokens = [];
+
+            public function check(bool $post, string $token): bool
+            {
+                $this->tokens[] = $token;
+
+                return $token !== '';
+            }
+        };
+        $guard = new CsrfGuard($checker);
+        $next = static fn(HttpRequest $r): HttpResponse => HttpResponse::text('done');
+        $form = ['XOOPS_TOKEN_REQUEST' => 'from-form'];
+
+        self::assertSame(200, $guard->process(new HttpRequest('POST', '/', body: $form), $next)->status);
+        self::assertSame(200, $guard->process(
+            new HttpRequest('POST', '/', body: $form, headers: ['x-xoops-token' => 'from-header']),
+            $next,
+        )->status);
+        self::assertSame(403, $guard->process(
+            new HttpRequest('POST', '/', body: ['XOOPS_TOKEN_REQUEST' => ['x']]),
+            $next,
+        )->status);
+        self::assertSame(['from-form', 'from-header', ''], $checker->tokens);
     }
 
     public function testCsrfGuardAllowsGetRequestsThrough(): void

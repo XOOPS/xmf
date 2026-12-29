@@ -97,6 +97,20 @@ final readonly class HttpRequest
         return $this->attributes[$key] ?? $default;
     }
 
+    /**
+     * Path and query, with the parameters in a fixed order: the address of one page.
+     *
+     *     /modules/news/?page=2&topic=5
+     */
+    public function uri(): string
+    {
+        $query = $this->query;
+        ksort($query);
+        $text = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+
+        return $text === '' ? $this->path : $this->path . '?' . $text;
+    }
+
     /** Case-insensitive header lookup. */
     public function header(string $name, ?string $default = null): ?string
     {

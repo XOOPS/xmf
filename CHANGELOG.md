@@ -5,12 +5,20 @@
 ### Added
 
 * `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
+* `Http\Middleware\XoopsCsrfChecker` connects `CsrfGuard` to the tokens of XOOPS.
+* `Http\Message\HttpRequest::uri()` gives path and query.
 
 ### Changed
 
 * XMF no longer asks for the class `Xoops` to find out whether it runs on XOOPS 2.6. So the core can use this name again. `Module\Admin::isXng()` is gone.
 * `Module\Visitor::may()` uses all rights: those of the groups and those of a single member.
 * `Auth\ModulePermissions` gets a `Visitor`.
+
+* `Http\Middleware\CsrfGuard` also accepts the token from the field `XOOPS_TOKEN_REQUEST` of a form.
+
+### Fixed
+
+* `Http\Middleware\GuestPageCache` and `GuestFragmentCache` keep a page for every address, also when a module does not set the attribute `uri`.
 
 ### Removed
 
