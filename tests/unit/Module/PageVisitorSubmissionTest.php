@@ -29,7 +29,7 @@ final class PageVisitorSubmissionTest extends TestCase
 
         define('XOOPS_ROOT_PATH', $this->root);
         define('XOOPS_GROUP_ANONYMOUS', 3);
-        require __DIR__ . '/fixtures/page_stand_ins.php';
+        require_once __DIR__ . '/fixtures/page_stand_ins.php';
         $GLOBALS['xoopsOption'] = [];
         $GLOBALS['xoopsUser'] = '';
     }
