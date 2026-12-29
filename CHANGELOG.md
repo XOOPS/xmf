@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.0.0-alpha3] - 2026-12-29
+
+The third alpha for XOOPS 4.0. Names and methods can still change.
+
 ### Added
 
 * `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
