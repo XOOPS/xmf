@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+* `Module\Page::current()` gives the page that something else has opened already. XOOPS uses it for `$xoops->header()` in the administration.
+
 ## [1.8.0-beta1] - 2026-12-29
 
 The first beta of XMF 1.8, the version for XOOPS 2.8. It has everything of XMF 1.6.3 and needs PHP 8.4. XOOPS 2.7 keeps XMF 1.6.
