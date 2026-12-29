@@ -112,6 +112,7 @@ final class PageVisitorSubmissionTest extends TestCase
         $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
         self::assertTrue($admin->isAdmin());
         self::assertTrue($admin->may('notes_write', 8));
+        self::assertFalse($admin->may('notes_write', 0));
     }
 
     public function testNobodyHasRightsInAModuleThatIsNotInstalled(): void
