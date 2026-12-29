@@ -76,6 +76,26 @@ final class ApiControllerTest extends TestCase
         }
     }
 
+    public function testABodyWithoutFieldsStoresNothing(): void
+    {
+        foreach ([[], ['Test'], [['title' => 'Test']]] as $body) {
+            self::assertSame(400, $this->controller->store($this->request('POST', body: $body))->status);
+        }
+        self::assertSame([], $this->repo->findAll());
+
+        $this->controller->store($this->request('POST', body: ['title' => 'Test']));
+        self::assertSame(400, $this->controller->update($this->request('PUT', ['id' => '1']))->status);
+    }
+
+    public function testAnIdStaysAsItWasSent(): void
+    {
+        $id = new \ReflectionMethod(ApiController::class, 'id');
+
+        self::assertSame('12', $id->invoke($this->controller, $this->request('GET', ['id' => '12'])));
+        self::assertSame(12, $id->invoke($this->controller, $this->request('GET', ['id' => '13'])->with('id', 12)));
+        self::assertNull($id->invoke($this->controller, $this->request('GET', ['id' => ''])));
+    }
+
     public function testMiddlewareStopsARequestBeforeItsDataIsRead(): void
     {
         $this->pipeline->pipe(new class implements MiddlewareInterface {

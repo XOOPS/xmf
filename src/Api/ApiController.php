@@ -31,6 +31,8 @@ use Xmf\Repository\RepositoryInterface;
  * The id comes from the attribute "id" (a route) or from the query, the data from the body.
  * To change an action, override its handle…() method.
  *
+ * The pipeline has no default: a controller with an empty one is open to everybody, and that should be seen in the code.
+ *
  * @tier     api
  * @source   Pi Engine
  * @requires PHP 8.4+
@@ -39,7 +41,7 @@ abstract class ApiController
 {
     public function __construct(
         protected readonly RepositoryInterface $repository,
-        protected readonly Pipeline $pipeline = new Pipeline(),
+        protected readonly Pipeline $pipeline,
     ) {
     }
 
@@ -88,12 +90,19 @@ abstract class ApiController
 
     protected function handleStore(HttpRequest $request): ApiResponse
     {
+        if (array_is_list($request->body)) {
+            return $this->noFields();
+        }
+
         return new ApiResponse(true, $this->repository->save($this->hydrate($request->body)), 'Created', 201);
     }
 
     protected function handleUpdate(HttpRequest $request): ApiResponse
     {
         return $this->withEntity($request, function (object $entity) use ($request): ApiResponse {
+            if (array_is_list($request->body)) {
+                return $this->noFields();
+            }
             $this->fill($entity, $request->body);
 
             return new ApiResponse(true, $this->repository->save($entity));
@@ -107,19 +116,21 @@ abstract class ApiController
             : new ApiResponse(false, null, 'Not found', 404));
     }
 
-    /** A number is an int. Any other text, such as a ULID, stays as it is. */
+    /**
+     * The id as it was sent. It stays a text, also when it looks like a number: compared with a number,
+     * MySQL finds the key "12ab" for 12. A controller whose keys are numbers can override this method.
+     */
     protected function id(HttpRequest $request): int|string|null
     {
         $id = $request->attribute('id') ?? $request->query['id'] ?? null;
-        if (is_int($id)) {
-            return $id;
-        }
-        if (!is_string($id) || $id === '') {
-            return null;
-        }
-        $number = filter_var($id, FILTER_VALIDATE_INT);
 
-        return $number === false ? $id : $number;
+        return is_int($id) || (is_string($id) && $id !== '') ? $id : null;
+    }
+
+    /** For a body that is empty or a list: it has no names of fields, so nothing is stored. */
+    private function noFields(): ApiResponse
+    {
+        return new ApiResponse(false, null, 'The body has no fields.', 400);
     }
 
     /** @param \Closure(object): ApiResponse $action */

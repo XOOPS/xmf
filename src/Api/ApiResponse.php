@@ -27,7 +27,11 @@ readonly class ApiResponse implements \JsonSerializable
     ) {
     }
 
-    /** The answer for the visitor, also for middleware that stops a request. */
+    /**
+     * The answer for the visitor, also for middleware that stops a request.
+     *
+     * @return HttpResponse with the status code of this answer
+     */
     public function toHttpResponse(): HttpResponse
     {
         return HttpResponse::json($this->jsonSerialize(), $this->statusCode);
