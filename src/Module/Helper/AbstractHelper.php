@@ -60,25 +60,16 @@ abstract class AbstractHelper
             $this->dirname = (string) $dirname;
         }
 
-        if (class_exists('Xoops', false)) {
-            $xoops = \Xoops::getInstance();
-        }
         if (empty($dirname)) {
             // nothing specified, use current module
-            if (isset($xoops)) {
-                $this->module = $xoops->module;
-            } else {
-                $this->module = $GLOBALS['xoopsModule'];
-            }
+            $this->module = $GLOBALS['xoopsModule'];
         } else {
             // assume dirname specified, try to get a module object
-            if (isset($xoops)) {
-                $moduleHandler = $xoops->getHandlerModule();
-            } else {
-                /** @var \XoopsModuleHandler $moduleHandler */
-                $moduleHandler = xoops_getHandler('module');
-            }
-            $this->module = $moduleHandler->getByDirname($dirname);
+            /** @var \XoopsModuleHandler $moduleHandler */
+            $moduleHandler = xoops_getHandler('module');
+            /** @var mixed $module false when the module is not installed */
+            $module       = $moduleHandler->getByDirname($dirname);
+            $this->module = $module;
         }
         if (is_object($this->module)) {
             $this->dirname = $this->module->getVar('dirname');
@@ -128,9 +119,7 @@ abstract class AbstractHelper
     {
         if ($this->debug) {
             $message = $this->serializeForHelperLog($log);
-            if (class_exists('Xoops', false)) {
-                \Xoops::getInstance()->logger()->debug($message, array('channel' => 'Extra'));
-            } elseif (is_object($GLOBALS['xoopsLogger'])) {
+            if (is_object($GLOBALS['xoopsLogger'])) {
                 $GLOBALS['xoopsLogger']->addExtra(get_called_class(), $message);
             }
         }
