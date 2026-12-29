@@ -46,7 +46,7 @@ final class ContentWidgetTest extends TestCase
         $h = $w->renderHtml($w->getData());
         self::assertStringContainsString('Since 1998', $h);
         self::assertStringContainsString('src="a.svg?x=&quot;1&quot;" alt="A boat"', $h);
-        self::assertStringContainsString('xmf-content--image-left', $h);
+        self::assertStringContainsString('xmf-content--image-left" style="display:flex;flex-wrap:wrap;flex-direction:row-reverse;', $h);
         $w = $this->makeWidget(['title' => 'T']);
         self::assertStringNotContainsString('<img', $w->renderHtml($w->getData()));
     }

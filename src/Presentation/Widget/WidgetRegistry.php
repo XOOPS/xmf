@@ -175,7 +175,11 @@ final class WidgetRegistry
 
     /**
      * The class that reads the choices of a field, or null when the field has none.
-     * It comes from the container when it is registered there.
+     * It comes from the container when it is registered there. Otherwise it is created without arguments.
+     *
+     * @param string $widget name of the widget
+     * @param string $prop   name of the field
+     * @return ChoiceProviderInterface|null null also when the class does not exist any more
      */
     public function choiceProvider(string $widget, string $prop): ?ChoiceProviderInterface
     {

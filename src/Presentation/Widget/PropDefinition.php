@@ -53,4 +53,17 @@ final readonly class PropDefinition
 
         return $choices;
     }
+
+    /**
+     * Forms of XMF 2.0.0 Alpha 1 have stored the text of an option, "Primary" and not "primary".
+     *
+     * @param string $stored a stored value
+     * @return string the value of the option with this text, or $stored
+     */
+    public function optionValue(string $stored): string
+    {
+        $values = array_column($this->optionChoices(), 'value', 'label');
+
+        return in_array($stored, $values, true) ? $stored : ($values[$stored] ?? $stored);
+    }
 }

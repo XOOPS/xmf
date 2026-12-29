@@ -68,7 +68,7 @@ class AccordionWidget extends AbstractWidget implements RenderableWidgetInterfac
         $items      = is_array($data['items'] ?? null) ? $data['items'] : [];
         $alwaysOpen = !empty($data['alwaysOpen']);
         // Panels with the same name close each other. The browser does it, no script is needed.
-        $name       = $alwaysOpen ? '' : ' name="xmf-acc-' . bin2hex(random_bytes(4)) . '"';
+        $name       = $alwaysOpen ? '' : ' name="xmf-acc-' . bin2hex(random_bytes(8)) . '"';
 
         $html = '<div class="xmf-accordion" style="max-width:720px;margin:2rem auto;font-family:system-ui,-apple-system,sans-serif;padding:0 1rem;">';
 

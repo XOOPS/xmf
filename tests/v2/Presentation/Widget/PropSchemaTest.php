@@ -521,7 +521,7 @@ final class PropSchemaTest extends TestCase
         $fields = $schema->toFormFields();
 
         self::assertArrayHasKey('options', $fields[0]);
-        self::assertSame(['list', 'grid', 'carousel'], $fields[0]['options']);
+        self::assertSame(['list' => 'list', 'grid' => 'grid', 'carousel' => 'carousel'], $fields[0]['options']);
     }
 
     #[Test]
@@ -656,6 +656,9 @@ final class PropSchemaTest extends TestCase
             self::assertContains('primary', array_column($field->optionChoices(), 'value'));
             self::assertSame([], $schema->validate(['bg' => 'primary']));
             self::assertCount(1, $schema->validate(['bg' => 'Primary']));
+            // Pages that were saved with the first alpha
+            self::assertSame('primary', $schema->resolve(['bg' => 'Primary'])['bg']);
+            self::assertSame('other', $schema->resolve(['bg' => 'other'])['bg']);
         }
     }
 

@@ -41,6 +41,9 @@ final readonly class PropSchema
         foreach ($this->props as $name => $def) {
             $value = $overrides[$name] ?? $def->default;
             $result[$name] = $this->castValue($value, $def->type);
+            if ($def->type === 'select' && is_string($result[$name])) {
+                $result[$name] = $def->optionValue($result[$name]);
+            }
         }
 
         // Preserve unknown keys (passthrough) — widgets may need data
@@ -227,7 +230,7 @@ final readonly class PropSchema
                 'value' => $def->default,
             ];
             if ($def->options !== []) {
-                $field['options'] = $def->options;
+                $field['options'] = array_column($def->optionChoices(), 'label', 'value');
             }
             $fields[] = $field;
         }

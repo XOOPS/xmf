@@ -18,6 +18,7 @@ namespace Xmf\Presentation\Widget\Choice;
  * Reads the choices of a field when somebody edits it, for example the competitions of a site.
  *
  * It is a help for the editor and no protection: the widget itself checks what a visitor may see.
+ * A class that needs constructor arguments has to be registered in the container.
  *
  * @tier extended
  */
@@ -26,6 +27,7 @@ interface ChoiceProviderInterface
     /**
      * Choices that this person may see, at most $query->limit.
      *
+     * @param ChoiceQuery $query who asks, and for what
      * @return list<Choice>
      */
     public function choices(ChoiceQuery $query): array;
@@ -33,6 +35,10 @@ interface ChoiceProviderInterface
     /**
      * The choice of a value that is stored already, or null if it does not exist
      * any more or this person may not see it.
+     *
+     * @param string      $value the stored value
+     * @param ChoiceQuery $query who asks
+     * @return Choice|null
      */
     public function choice(string $value, ChoiceQuery $query): ?Choice;
 }

@@ -100,6 +100,7 @@ final class WidgetRenderer
      * The variants that change something here. Without a template engine, a variant that
      * has only a template looks like the widget without it, so nobody should have to choose it.
      *
+     * @param string $name name of the widget
      * @return list<string>
      */
     public function usableVariants(string $name): array

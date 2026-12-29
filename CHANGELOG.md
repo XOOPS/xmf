@@ -12,7 +12,7 @@
 
 ### Changed
 
-* `PropDefinition::$options` keeps the stored values as keys. Before, only the texts were left, so a form stored "Primary" where the widget expected "primary". `optionChoices()` gives both, and `PropSchema::validate()` compares the values.
+* `PropDefinition::$options` keeps the stored values as keys. Before, only the texts were left, so a form stored "Primary" where the widget expected "primary". `optionChoices()` gives both, and `PropSchema::validate()` compares the values. A text that was stored by the first alpha is read as its value.
 * `AccordionWidget` uses `<details>`, so it opens with the keyboard and needs no script. Style sheets and scripts that used the `data-acc-*` attributes have to use `details` and `summary`.
 * `EntityRepository::save()` and `Repository::save()` throw a `RuntimeException` when a row was not stored. Before, nobody noticed it, and the events were sent.
 * `Bridge\HandlerToRepositoryBridge::get()` finds nothing for a key that is no number. Before, it read a ULID as a number and could return another record.
