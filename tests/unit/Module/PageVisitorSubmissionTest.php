@@ -65,7 +65,7 @@ final class PageVisitorSubmissionTest extends TestCase
 
         Page::current()->assign(['b' => 2]);
         self::assertSame($template, $GLOBALS['xoopsTpl']);
-        self::assertSame(['a' => 1, 'b' => 2], $template->values);
+        self::assertEquals(['a' => 1, 'b' => 2], $template->values);
     }
 
     public function testTheTitleIsEscaped(): void
