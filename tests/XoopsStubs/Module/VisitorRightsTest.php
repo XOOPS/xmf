@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Xmf\Test\Module;
 
 use PHPUnit\Framework\TestCase;
+use Xmf\Auth\ModulePermissions;
 use Xmf\Module\Visitor;
 use Xmf\Permissions\CapabilityAssignmentStore;
 use Xmf\Permissions\CapabilityPermissionService;
@@ -32,6 +33,20 @@ final class VisitorRightsTest extends TestCase
         $this->members = new CapabilityAssignmentStore($db);
         $scopes        = new PermissionScopeStore($db);
         self::assertTrue($this->members->ensureSchema() && $scopes->ensureSchema());
+        xoops_test_registerHandler('module', new class ($db) extends \XoopsModuleHandler {
+            public function get(mixed $id = null, mixed $fields = null): \XoopsModule|false
+            {
+                $module = new \XoopsModule();
+                $module->setVar('mid', $id);
+
+                return in_array($id, [7, 8], true) ? $module : false;
+            }
+
+            public function getByDirname(string $dirname): \XoopsModule|false
+            {
+                return $this->get($dirname === 'notes' ? 7 : 0);
+            }
+        });
         $this->rights = new CapabilityPermissionService($this->groups, $this->members, $scopes, 3);
     }
 
@@ -70,6 +85,17 @@ final class VisitorRightsTest extends TestCase
     {
         self::assertTrue($this->visitor(1, 1)->may('anything', 5, self::NOTES));
         self::assertFalse($this->visitor(1, 1)->may('anything', 5, 0), 'A module that is not there');
+    }
+
+    public function testModulePermissionsAsksTheVisitor(): void
+    {
+        $this->groups->grant(self::NOTES, 'note_edit', 9, 2);
+        $member = new ModulePermissions('notes', $this->visitor(42, 2), $this->rights);
+
+        self::assertTrue($member->canEdit('note', 9));
+        self::assertFalse($member->canEdit('note', 8));
+        self::assertFalse($member->isModuleAdmin());
+        self::assertTrue((new ModulePermissions('notes', $this->visitor(1, 1), $this->rights))->isModuleAdmin());
     }
 
     private function visitor(int $uid, int ...$groups): Visitor

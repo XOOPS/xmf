@@ -92,6 +92,7 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertTrue($laura->isMember());
         self::assertSame(7, $laura->id());
         self::assertSame('laura', $laura->name());
+        self::assertSame('laura@example.com', $laura->email());
         self::assertSame([2, 5], $laura->groups());
     }
 
@@ -103,9 +104,16 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertTrue($admin->isAdmin());
         self::assertTrue($admin->isAdmin(4));
         self::assertTrue($admin->isAdmin('4'));
-        self::assertFalse($admin->isAdmin(5));
+        self::assertFalse($admin->isAdmin(9));
+        self::assertFalse($admin->isAdmin('news'));
+        self::assertTrue($admin->isAdmin('notes'));
         self::assertFalse($admin->isAdmin('missing'));
         self::assertFalse(Visitor::current()->isAdmin());
+    }
+
+    public function testNobodyAdministersAModuleThatIsGone(): void
+    {
+        self::assertFalse((new Visitor(new \XoopsUser(1, 'admin', [1], [99])))->isAdmin(99));
     }
 
     public function testOpeningAPageIsNoSubmission(): void

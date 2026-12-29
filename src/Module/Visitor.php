@@ -132,15 +132,13 @@ final class Visitor
     /** 0 when there is no such module */
     private function moduleId(string|int $module): int
     {
-        if (is_int($module) || ctype_digit($module)) {
-            return (int) $module; // the core often gives a number as text
-        }
         if ($module === '') {
             $object = $GLOBALS['xoopsModule'] ?? null;
         } else {
             /** @var \XoopsModuleHandler $modules */
             $modules = xoops_getHandler('module');
-            $object  = $modules->getByDirname($module);
+            // The core often gives a number as text.
+            $object = is_int($module) || ctype_digit($module) ? $modules->get((int) $module) : $modules->getByDirname($module);
         }
         if (!$object instanceof \XoopsModule) {
             return 0;
