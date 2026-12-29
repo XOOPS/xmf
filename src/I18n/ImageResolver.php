@@ -63,9 +63,7 @@ final class ImageResolver
             return $basePath;
         }
 
-        $isLegacy = !\class_exists('Xoops', false);
-
-        if ($lang === null && $isLegacy && \defined('_LANGCODE')) {
+        if ($lang === null && \defined('_LANGCODE')) {
             /** @var mixed $langCode */
             $langCode = \constant('_LANGCODE');
             if (\is_string($langCode)) {

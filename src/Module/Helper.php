@@ -35,23 +35,18 @@ class Helper extends GenericHelper
      *
      * @param string $dirname module directory
      *
-     * @return \Xmf\Module\Helper|\Xoops\Module\Helper|false a Helper object of false on error
+     * @return \Xmf\Module\Helper|false a Helper object of false on error
      */
     public static function getHelper($dirname = 'system')
     {
+        /** @var array<string, self|false> $instance */
         static $instance = array();
 
         if (!isset($instance[$dirname])) {
             $instance[$dirname] = false;
 
-            // if this is a 2.6 system turn everything over to the core
-            if (class_exists('Xoops', false)) {
-                $instance[$dirname] = \Xoops\Module\Helper::getHelper($dirname);
-            } else {
-                // otherwise, get a GenericHelper instance for dirname
-                if (xoops_isActiveModule($dirname)) {
-                    $instance[$dirname] = new static($dirname);
-                }
+            if (xoops_isActiveModule($dirname)) {
+                $instance[$dirname] = new static($dirname);
             }
         }
 

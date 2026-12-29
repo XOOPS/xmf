@@ -45,7 +45,7 @@ Code must run on PHP 8.2 through 8.5. PHP 8.0+, 8.1+, and 8.2+ features (named a
 
 ## XOOPS Compatibility Layer
 
-Classes check `class_exists('Xoops', false)` to detect XOOPS 2.6+ and fall back to XOOPS 2.5 globals (`$GLOBALS['xoopsModule']`, `xoops_getHandler()`). Never assume XOOPS is present at runtime. This pattern allows XMF to work with both XOOPS generations and in standalone testing.
+Classes use the globals and functions of the core (`$GLOBALS['xoopsModule']`, `xoops_getHandler()`). XOOPS 2.6 is not supported: do not ask for the class `Xoops`, the core of 2.8 and 4.0 has one that is different. Never assume XOOPS is present at runtime. This pattern allows XMF to work with both XOOPS generations and in standalone testing.
 
 ## XMF-Specific Architecture
 
@@ -77,7 +77,7 @@ Classes check `class_exists('Xoops', false)` to detect XOOPS 2.6+ and fall back 
 
 PHPStan runs at level `max`. The baseline (`phpstan-baseline.neon`) tracks ~546 existing errors for incremental cleanup. New code must not introduce new PHPStan errors. Run `composer baseline` to regenerate after intentionally resolving baseline items. The baseline script backs up the current file, clears it, regenerates, and restores from backup on failure.
 
-Stubs in `stubs/` define XOOPS framework classes (`Xoops`, `XoopsModule`, `XoopsCache`, criteria classes, database handlers, `ModuleAdmin`, XOOPS 2.6 namespaced classes, language constants, etc.) so PHPStan can type-check XMF code without requiring a full XOOPS installation.
+Stubs in `stubs/` define XOOPS framework classes (`Xoops`, `XoopsModule`, `XoopsCache`, criteria classes, database handlers, `ModuleAdmin`, language constants, etc.) so PHPStan can type-check XMF code without requiring a full XOOPS installation.
 
 ## CI Pipeline
 

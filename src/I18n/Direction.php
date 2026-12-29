@@ -83,10 +83,8 @@ final class Direction
             return self::$cachedDir;
         }
 
-        $isLegacy = !\class_exists('Xoops', false);
-
         $resolved = $locale;
-        if ($resolved === null && $isLegacy && \defined('_LANGCODE')) {
+        if ($resolved === null && \defined('_LANGCODE')) {
             /** @var mixed $langCode */
             $langCode = \constant('_LANGCODE');
             if (\is_string($langCode)) {
@@ -104,7 +102,7 @@ final class Direction
         $result = null;
 
         // Priority 1: Explicit _TEXT_DIRECTION (normalized for robustness)
-        if ($isGlobal && $isLegacy && \defined('_TEXT_DIRECTION')) {
+        if ($isGlobal && \defined('_TEXT_DIRECTION')) {
             /** @var mixed $raw */
             $raw = \constant('_TEXT_DIRECTION');
             if (\is_string($raw)) {
@@ -122,7 +120,7 @@ final class Direction
         }
 
         // Priority 2: Legacy _RTL constant
-        if ($result === null && $isGlobal && $isLegacy && \defined('_RTL')) {
+        if ($result === null && $isGlobal && \defined('_RTL')) {
             if (!self::$rtlDeprecationWarned) {
                 \trigger_error(
                     'Constant _RTL is deprecated. Define _TEXT_DIRECTION as \'ltr\' or \'rtl\' instead.',

@@ -65,11 +65,10 @@ Code must run on PHP 8.2 through 8.5. PHP 8.0+ and 8.1+ features (named argument
 
 XOOPS has two major generations with different APIs. Code must support both:
 
-- **XOOPS 2.6+**: Use `class_exists('Xoops', false)` to detect. Access via `\Xoops::getInstance()`.
-- **XOOPS 2.5.x**: Fall back to globals (`$GLOBALS['xoopsModule']`, `$GLOBALS['xoopsConfig']`) and helper functions (`xoops_getHandler()`, `xoops_getModuleHandler()`).
+- Use the globals (`$GLOBALS['xoopsModule']`, `$GLOBALS['xoopsConfig']`) and helper functions (`xoops_getHandler()`, `xoops_getModuleHandler()`).
 - Never assume XOOPS is present at runtime — libraries (like XMF) may be used in standalone contexts.
 - Use the `class_exists()` check with `false` as the second parameter to avoid triggering autoload.
-- For module helpers, use `Xmf\Module\Helper::getHelper($dirname)` which handles the 2.5/2.6 detection internally.
+- For module helpers, use `Xmf\Module\Helper::getHelper($dirname)` for its settings, handlers and paths.
 
 ## Security Practices
 

@@ -1,5 +1,15 @@
 # XMF ChangeLog
 
+## [Unreleased]
+
+### Added
+
+* `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
+
+### Changed
+
+* XMF no longer asks for the class `Xoops` to find out whether it runs on XOOPS 2.6. So the core can use this name again. `Module\Admin::isXng()` is gone.
+
 ## [2.0.0-alpha2] - 2026-12-28
 
 The second alpha for XOOPS 4.0. Names and methods can still change.
