@@ -80,6 +80,8 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertFalse($guest->isMember());
         self::assertSame(0, $guest->id());
         self::assertSame('', $guest->name());
+        self::assertSame('', $guest->email());
+        self::assertNull($guest->account());
         self::assertSame([XOOPS_GROUP_ANONYMOUS], $guest->groups());
         self::assertFalse($guest->isAdmin());
     }
@@ -92,6 +94,7 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertTrue($laura->isMember());
         self::assertSame(7, $laura->id());
         self::assertSame('laura', $laura->name());
+        self::assertSame($GLOBALS['xoopsUser'], $laura->account());
         self::assertSame([2, 5], $laura->groups());
     }
 
@@ -111,6 +114,10 @@ final class PageVisitorSubmissionTest extends TestCase
 
         $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
         self::assertTrue($admin->isAdmin());
+        self::assertTrue($admin->isAdmin(4));
+        self::assertTrue($admin->isAdmin('4'));
+        self::assertFalse($admin->isAdmin(5));
+        self::assertTrue($admin->may('notes_write', 8, 4));
         self::assertTrue($admin->may('notes_write', 8));
         self::assertFalse($admin->may('notes_write', 0));
     }
