@@ -103,12 +103,51 @@ class EntityRepository implements RepositoryInterface
         return $results !== [] ? $results[0] : null;
     }
 
+    /**
+     * Save the entity, then send its events.
+     *
+     * @throws \RuntimeException when the database refuses to save; no event is sent then
+     */
     public function save(object $entity): object
     {
-        $pkCol = $this->meta->getPrimaryKeyColumn();
-        $pkProp = $this->meta->getPrimaryKeyProperty();
-        $pkValue = $this->meta->getColumnValue($entity, $pkCol);
+        return $this->persist($entity, false);
+    }
+
+    /**
+     * Save the entity only when nobody has changed the same columns since it was read.
+     *
+     * Two members open the same page and press "Borrow". The first one gets the tool. For the second one,
+     * the tool is no longer as it was on the page:
+     *
+     *     try {
+     *         $tools->saveIfUnchanged($tool);
+     *     } catch (OptimisticLockException) {
+     *         // Somebody was faster: read the tool again.
+     *     }
+     *
+     * Only the columns that this entity changes are compared, so changes of other columns do not matter.
+     * Do not use it for columns of the types FLOAT and DOUBLE: a database cannot compare them exactly.
+     * A new entity is saved as with save().
+     *
+     * @param object $entity a new entity, or one that was read with this repository
+     * @return object the same entity
+     *
+     * @throws OptimisticLockException when a column has another value now, or the row is gone
+     * @throws \LogicException         when the entity was not read with this repository, or has another key now
+     * @throws \RuntimeException       when the database refuses to save
+     */
+    public function saveIfUnchanged(object $entity): object
+    {
+        return $this->persist($entity, true);
+    }
+
+    private function persist(object $entity, bool $onlyIfUnchanged): object
+    {
+        $pkValue = $this->meta->getColumnValue($entity, $this->meta->getPrimaryKeyColumn());
         $isNew = $pkValue === 0 || $pkValue === null;
+        if (!$isNew && $onlyIfUnchanged && !isset($this->snapshots[$entity])) {
+            throw new \LogicException(sprintf('%s was not read with this repository, so nobody knows what has changed.', $entity::class));
+        }
         if (!$this->beforeSave($entity)) {
             return $entity;
         }
@@ -116,19 +155,19 @@ class EntityRepository implements RepositoryInterface
         if ($isNew) {
             $this->doInsert($entity);
         } else {
-            $this->doUpdate($entity);
+            $this->doUpdate($entity, $onlyIfUnchanged);
         }
 
+        // What is in the table now is the base for the next comparison, also when a hook or listener fails.
+        $this->snapshots[$entity] = $this->meta->extractRow($entity);
         $this->afterSave($entity, $isNew);
-// Flush domain events
+
         if ($this->eventBus !== null && $entity instanceof DomainEventAwareInterface) {
             foreach ($entity->releaseEvents() as $event) {
                 $this->eventBus->dispatch($event);
             }
         }
 
-        // Take fresh snapshot
-        $this->snapshots[$entity] = $this->meta->extractRow($entity);
         return $entity;
     }
 
@@ -271,7 +310,7 @@ class EntityRepository implements RepositoryInterface
         }
 
         $sql = sprintf('INSERT INTO `%s` (`%s`) VALUES (%s)', $table, implode('`, `', $columns), implode(', ', $values),);
-        $this->db->exec($sql);
+        $this->execOrFail($sql);
 // Set auto-increment ID back on entity
         if ($this->meta->isPrimaryKeyAutoIncrement()) {
             $lastId = (int) $this->db->getInsertId();
@@ -279,30 +318,19 @@ class EntityRepository implements RepositoryInterface
         }
     }
 
-    private function doUpdate(object $entity): void
+    private function doUpdate(object $entity, bool $onlyIfUnchanged): void
     {
         $currentRow = $this->meta->extractRow($entity);
         $pkCol = $this->meta->getPrimaryKeyColumn();
         $pkValue = $currentRow[$pkCol];
         $table = $this->prefixedTable();
-// Snapshot-based dirty detection
         $snapshot = $this->snapshots[$entity] ?? null;
-        $dirtyColumns = [];
-        if ($snapshot !== null) {
-            foreach ($currentRow as $col => $value) {
-                if ($col === $pkCol) {
-                    continue;
-                }
-                // Use loose comparison for DB type coercion (int vs string from DB)
-                if (!array_key_exists($col, $snapshot) || $snapshot[$col] != $value) {
-                    $dirtyColumns[$col] = $value;
-                }
-            }
-        } else {
-        // No snapshot — update all non-PK columns
-            $dirtyColumns = $currentRow;
-            unset($dirtyColumns[$pkCol]);
+        if ($onlyIfUnchanged && ($snapshot[$pkCol] ?? null) !== $pkValue) {
+            // Another key is another row, and nobody has read that one.
+            throw new \LogicException(sprintf('The key of %s was changed.', $entity::class));
         }
+        $dirtyColumns = $this->changedColumns($currentRow, $snapshot);
+        unset($dirtyColumns[$pkCol]);
 
         // Nothing changed — skip SQL
         if ($dirtyColumns === []) {
@@ -315,7 +343,56 @@ class EntityRepository implements RepositoryInterface
         }
 
         $sql = sprintf('UPDATE `%s` SET %s WHERE `%s` = %s', $table, implode(', ', $setParts), $pkCol, is_int($pkValue) ? (string) $pkValue : $this->db->quote((string) $pkValue),);
-        $this->db->exec($sql);
+        if ($onlyIfUnchanged && $snapshot !== null) {
+            foreach (array_keys($dirtyColumns) as $col) {
+                $sql .= ' AND ' . $this->isStill($col, $snapshot[$col] ?? null);
+            }
+        }
+        $this->execOrFail($sql);
+        // Every changed column gets another value, so a row that was found is also a row that was changed.
+        if ($onlyIfUnchanged && $this->db->getAffectedRows() < 1) {
+            throw new OptimisticLockException($entity::class, is_scalar($pkValue) ? (string) $pkValue : '');
+        }
+    }
+
+    /**
+     * @param array<string, mixed>      $row
+     * @param array<string, mixed>|null $snapshot null = not read with this repository, so every column counts
+     * @return array<string, mixed>
+     */
+    private function changedColumns(array $row, ?array $snapshot): array
+    {
+        if ($snapshot === null) {
+            return $row;
+        }
+
+        // Loose comparison, because the database gives texts for numbers
+        return array_filter(
+            $row,
+            static fn(mixed $value, string $col): bool => !array_key_exists($col, $snapshot) || $snapshot[$col] != $value,
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    private function isStill(string $col, mixed $old): string
+    {
+        if ($old === null) {
+            return "`{$col}` IS NULL";
+        }
+        // For most columns of MySQL, 'Anna' = 'anna'. Texts are compared exactly, numbers as numbers.
+        if (is_string($old) && !is_numeric($old) && $this->db instanceof \XoopsMySQLDatabase) {
+            return "CAST(`{$col}` AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin = " . $this->quoteValue($old);
+        }
+
+        return "`{$col}` = " . $this->quoteValue($old);
+    }
+
+    /** The text of the database can hold values of the row, so it is not a part of the message. */
+    private function execOrFail(string $sql): void
+    {
+        if ($this->db->exec($sql) === false) {
+            throw new \RuntimeException(sprintf('The database did not save a row in the table "%s" (error %d).', $this->meta->getTableName(), (int) $this->db->errno()));
+        }
     }
 
     private function quoteValue(mixed $value): string

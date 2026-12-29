@@ -138,10 +138,7 @@ final class FormBinder
                 20,
                 $strValue,
             ),
-            'checkbox' => new \XoopsFormHidden(
-                $field->getName(),
-                $value ? '1' : '0',
-            ),
+            'checkbox' => XoopsFormBridge::createCheckbox($field, $value),
             default => new \XoopsFormText(
                 $field->getLabel(),
                 $field->getName(),

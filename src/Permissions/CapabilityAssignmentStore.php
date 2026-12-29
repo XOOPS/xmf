@@ -15,6 +15,9 @@ final class CapabilityAssignmentStore
     /** MySQL error number of a missing table. */
     private const NO_SUCH_TABLE = 1146;
 
+    /** MySQL error number of a missing column. */
+    private const NO_SUCH_COLUMN = 1054;
+
     public function __construct(
         private readonly \XoopsDatabase $db,
         private readonly string $tableName = self::TABLE,
@@ -45,7 +48,52 @@ final class CapabilityAssignmentStore
                . 'UNIQUE (`module_id`, `item_id`, `capability_name`, `subject_type`, `subject_id`)'
                . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
-        return $this->db->exec($sql) !== false;
+        return $this->db->exec($sql) !== false && $this->addItemColumn($table);
+    }
+
+    /**
+     * Tables that an XMF 2.0 from before the first alpha has created have no item_id. Their rows are
+     * rights for the whole module, which is what the default value says.
+     */
+    private function addItemColumn(string $table): bool
+    {
+        if (!$this->db instanceof \XoopsMySQLDatabase || $this->hasItemColumn($table)) {
+            return true;
+        }
+
+        $changes = ['ADD COLUMN `item_id` INT UNSIGNED NOT NULL DEFAULT ' . PermissionScope::MODULE_ITEM_ID . ' AFTER `module_id`'];
+        // The old unique key would allow one item only.
+        $keys = [];
+        foreach ($this->rows("SHOW INDEX FROM `{$table}` WHERE `Non_unique` = 0") as ['Key_name' => $key, 'Column_name' => $column]) {
+            if (is_string($key)) {
+                $keys[$key][] = $column;
+            }
+        }
+        foreach (array_keys($keys, ['module_id', 'capability_name', 'subject_type', 'subject_id'], true) as $key) {
+            $changes[] = 'DROP INDEX `' . str_replace('`', '``', (string) $key) . '`';
+        }
+        $changes[] = 'ADD UNIQUE (`module_id`, `item_id`, `capability_name`, `subject_type`, `subject_id`)';
+
+        // Two visitors can find the old table at the same time: the second change fails, but the column is there.
+        return $this->db->exec("ALTER TABLE `{$table}` " . implode(', ', $changes)) !== false || $this->hasItemColumn($table);
+    }
+
+    /** @phpstan-impure another visitor can change the table */
+    private function hasItemColumn(string $table): bool
+    {
+        return $this->rows("SHOW COLUMNS FROM `{$table}` LIKE 'item_id'") !== [];
+    }
+
+    /** @return list<array<mixed>> */
+    private function rows(string $sql): array
+    {
+        $rows = [];
+        $result = $this->db->query($sql);
+        while ($result !== false && is_array($row = $this->db->fetchArray($result))) {
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**
@@ -90,6 +138,9 @@ final class CapabilityAssignmentStore
                . " FROM `{$table}` WHERE " . $where
                . ' ORDER BY `item_id`, `subject_type`, `subject_id`, `capability_name`';
         $result = $this->db->query($sql);
+        if ($result === false && (int) $this->db->errno() === self::NO_SUCH_COLUMN && $this->ensureSchema()) {
+            $result = $this->db->query($sql);
+        }
         if ($result === false) {
             // No table yet means that nothing was ever stored. Any other failure must
             // not look like "no rows": a stored denial would be ignored.

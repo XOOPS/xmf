@@ -70,6 +70,7 @@ class Repository implements RepositoryInterface
         return $results !== [] ? $results[0] : null;
     }
 
+    /** @throws \RuntimeException when the handler does not save the object; no event is sent then */
     public function save(object $entity): object
     {
         /** @var \XoopsObject $entity */
@@ -94,9 +95,13 @@ class Repository implements RepositoryInterface
             && $changedFields !== []
             && method_exists($this->handler, 'insertPartial')
         ) {
-            $this->handler->insertPartial($entity, $changedFields);
+            $saved = $this->handler->insertPartial($entity, $changedFields);
         } else {
-            $this->handler->insert($entity);
+            $saved = $this->handler->insert($entity);
+        }
+        // A handler answers with the key of the row. For a new row, an empty key means that it was not stored.
+        if ($saved === false || ($isNew && in_array($saved, [0, '0', ''], true))) {
+            throw new \RuntimeException(sprintf('The handler did not save an object of the class %s.', $entity::class));
         }
 
         // Flush domain events if the Data Object implements DomainEventAwareInterface.

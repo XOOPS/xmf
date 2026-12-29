@@ -488,4 +488,15 @@ final class ThrowingArticleRepository extends InMemoryArticleRepository
     {
         throw new \RuntimeException('persist failed');
     }
+
+    public function testAKeyThatIsNoNumberFindsNothing(): void
+    {
+        $this->repository->seed('Another record', 'draft');
+
+        // (int) '1V8X5Z0KDMVR8SDPY62J9ACP5' is 1, the key of another record.
+        self::assertFalse($this->handler->get('1V8X5Z0KDMVR8SDPY62J9ACP5'));
+        self::assertFalse($this->handler->get(''));
+        self::assertFalse($this->handler->get('99999999999999999999'));
+        self::assertNotFalse($this->handler->get('1'));
+    }
 }

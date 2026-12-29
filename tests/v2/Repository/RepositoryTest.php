@@ -157,4 +157,22 @@ final class RepositoryTest extends TestCase
         $this->assertStringContainsString('title', $rendered);
         $this->assertStringContainsString('Alpha', $rendered);
     }
+
+    public function testAnObjectThatWasNotStoredIsReported(): void
+    {
+        $db = \XoopsDatabaseFactory::getDatabaseConnection();
+        foreach ([false, 0, ''] as $answer) {
+            $handler = $this->createStub(\XoopsPersistableObjectHandler::class);
+            $handler->method('insert')->willReturn($answer);
+            $object = new \XoopsObject();
+            $object->setNew();
+
+            try {
+                (new Repository($handler, $db))->save($object);
+                self::fail('No exception for ' . var_export($answer, true));
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('did not save', $e->getMessage());
+            }
+        }
+    }
 }

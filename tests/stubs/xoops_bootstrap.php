@@ -1170,6 +1170,8 @@ if (!class_exists('XoopsThemeForm')) {
         }
     }
 
+    require_once __DIR__ . '/XoopsFormCheckBox.php';
+
     class XoopsFormHidden extends XoopsFormElement
     {
         public function __construct(string $name = '', mixed $value = '')

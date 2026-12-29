@@ -482,6 +482,12 @@ if (!class_exists('XoopsDatabase')) {
     }
 }
 
+if (!class_exists('XoopsMySQLDatabase')) {
+    abstract class XoopsMySQLDatabase extends XoopsDatabase
+    {
+    }
+}
+
 if (!class_exists('XoopsDatabaseFactory')) {
     class XoopsDatabaseFactory
     {
@@ -1162,6 +1168,8 @@ if (!class_exists('XoopsThemeForm')) {
             $this->options[$value] = $name !== '' ? $name : (string) $value;
         }
     }
+
+    require_once dirname(__DIR__, 2) . '/stubs/XoopsFormCheckBox.php';
 
     class XoopsFormHidden extends XoopsFormElement
     {
