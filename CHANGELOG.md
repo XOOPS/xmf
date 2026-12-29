@@ -10,8 +10,14 @@
 * `WidgetRenderer::usableVariants()` names the variants that change something. Without a template engine, a variant with only a template has no effect.
 * `ContentWidget` has a description for its picture.
 
+### Removed
+
+* `Http\Pipeline` and `Http\MiddlewareInterface`, which worked with arrays. Use `Http\Middleware\Pipeline` and `Http\Middleware\MiddlewareInterface`: a middleware gets an `HttpRequest` and returns an `HttpResponse`.
+
 ### Changed
 
+* The actions of `Api\ApiController` get an `HttpRequest` and return an `HttpResponse`. To change an action, override `handleStore()` and the like: they run after the middleware, so nobody can test data without the right to send it. `Api\ApiResponse::toHttpResponse()` makes the answer.
+* `Http\Message\HttpRequest::fromGlobals()` reads a JSON body, also for PUT. For broken JSON, an `ApiController` answers with status 400.
 * `PropDefinition::$options` keeps the stored values as keys. Before, only the texts were left, so a form stored "Primary" where the widget expected "primary". `optionChoices()` gives both, and `PropSchema::validate()` compares the values. A text that was stored by the first alpha is read as its value.
 * `AccordionWidget` uses `<details>`, so it opens with the keyboard and needs no script. Style sheets and scripts that used the `data-acc-*` attributes have to use `details` and `summary`.
 * `EntityRepository::save()` and `Repository::save()` throw a `RuntimeException` when a row was not stored. Before, nobody noticed it, and the events were sent.

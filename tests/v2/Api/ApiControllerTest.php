@@ -7,22 +7,26 @@ namespace Xmf\Test\Api;
 use PHPUnit\Framework\TestCase;
 use Xmf\Api\ApiController;
 use Xmf\Api\ApiResponse;
-use Xmf\Http\Pipeline;
+use Xmf\Http\Message\HttpRequest;
+use Xmf\Http\Message\HttpResponse;
+use Xmf\Http\Middleware\MiddlewareInterface;
+use Xmf\Http\Middleware\Pipeline;
 use Xmf\Repository\Repository;
 
 final class ApiControllerTest extends TestCase
 {
     private ApiController $controller;
     private Repository $repo;
+    private Pipeline $pipeline;
 
     protected function setUp(): void
     {
         $db = \XoopsDatabaseFactory::getDatabaseConnection();
         $handler = new \XoopsPersistableObjectHandler($db, 'items', 'XoopsObject', 'id');
         $this->repo = new Repository($handler, $db);
-        $pipeline = new Pipeline();
+        $this->pipeline = new Pipeline();
 
-        $this->controller = new class ($this->repo, $pipeline) extends ApiController {
+        $this->controller = new class ($this->repo, $this->pipeline) extends ApiController {
             protected function tableName(): string
             {
                 return 'items';
@@ -45,57 +49,62 @@ final class ApiControllerTest extends TestCase
         };
     }
 
-    public function testIndex(): void
+    private function request(string $method, array $query = [], array $body = []): HttpRequest
     {
-        $response = $this->controller->index([]);
-        $this->assertInstanceOf(ApiResponse::class, $response);
-        $this->assertTrue($response->success);
+        return new HttpRequest($method, '/api', $query, $body);
     }
 
-    public function testStore(): void
+    public function testAllActions(): void
     {
-        $response = $this->controller->store(['data' => ['title' => 'Test']]);
-        $this->assertTrue($response->success);
-        $this->assertSame(201, $response->statusCode);
+        self::assertSame(201, $this->controller->store($this->request('POST', body: ['title' => 'Test']))->status);
+        self::assertCount(1, $this->controller->index($this->request('GET'))->body['data']);
+        $shown = $this->controller->show($this->request('GET', ['id' => '1']));
+        self::assertSame([200, true], [$shown->status, $shown->body['success']]);
+        // A route gives the id as an attribute.
+        $updated = $this->controller->update($this->request('PUT', body: ['title' => 'New'])->with('id', 1));
+        self::assertSame('New', $updated->body['data']->getVar('title'));
+        self::assertSame(200, $this->controller->destroy($this->request('DELETE', ['id' => '1']))->status);
+        self::assertSame(404, $this->controller->destroy($this->request('DELETE', ['id' => '1']))->status);
     }
 
-    public function testShowMissingId(): void
+    public function testMissingAndUnknownIds(): void
     {
-        $response = $this->controller->show([]);
-        $this->assertFalse($response->success);
-        $this->assertSame(400, $response->statusCode);
+        foreach (['show', 'update', 'destroy'] as $action) {
+            self::assertSame(400, $this->controller->$action($this->request('GET'))->status, $action);
+            self::assertSame(400, $this->controller->$action($this->request('GET', ['id' => ['1']]))->status, $action);
+            self::assertSame(404, $this->controller->$action($this->request('GET', ['id' => '999']))->status, $action);
+        }
     }
 
-    public function testShowNotFound(): void
+    public function testMiddlewareStopsARequestBeforeItsDataIsRead(): void
     {
-        $response = $this->controller->show(['id' => 999]);
-        $this->assertFalse($response->success);
-        $this->assertSame(404, $response->statusCode);
+        $this->pipeline->pipe(new class implements MiddlewareInterface {
+            public function process(HttpRequest $request, \Closure $next): HttpResponse
+            {
+                return (new ApiResponse(false, null, 'Please log in.', 401))->toHttpResponse();
+            }
+        });
+        $response = $this->controller->store($this->request('POST')->with(HttpRequest::INVALID_BODY, true));
+
+        self::assertSame(401, $response->status);
+        self::assertSame('Please log in.', $response->body['message']);
+        self::assertSame([], $this->repo->findAll());
     }
 
-    public function testShowFound(): void
+    public function testABrokenBodyStoresNothing(): void
     {
-        $this->controller->store(['data' => ['title' => 'Test']]);
-        $response = $this->controller->show(['id' => 1]);
-        $this->assertTrue($response->success);
-    }
-
-    public function testUpdateMissingId(): void
-    {
-        $response = $this->controller->update([]);
-        $this->assertFalse($response->success);
-    }
-
-    public function testDestroyMissingId(): void
-    {
-        $response = $this->controller->destroy([]);
-        $this->assertFalse($response->success);
-    }
-
-    public function testDestroySuccess(): void
-    {
-        $this->controller->store(['data' => ['title' => 'Test']]);
-        $response = $this->controller->destroy(['id' => 1]);
-        $this->assertTrue($response->success);
+        $server = $_SERVER;
+        try {
+            $_SERVER = ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/api', 'CONTENT_TYPE' => 'application/json; charset=utf-8'];
+            self::assertSame(400, $this->controller->store(HttpRequest::fromGlobals('{"title":'))->status);
+            self::assertSame(400, $this->controller->store(HttpRequest::fromGlobals('"text"'))->status);
+            self::assertSame(['title' => 'Test'], HttpRequest::fromGlobals('{"title":"Test"}')->body);
+            // A form of another site can send this type without asking.
+            $_SERVER['CONTENT_TYPE'] = 'text/plain';
+            self::assertSame([], HttpRequest::fromGlobals('{"title":"Test"}')->body);
+        } finally {
+            $_SERVER = $server;
+        }
+        self::assertSame([], $this->repo->findAll());
     }
 }

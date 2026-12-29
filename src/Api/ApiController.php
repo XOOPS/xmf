@@ -13,11 +13,23 @@ declare(strict_types=1);
 
 namespace Xmf\Api;
 
+use Xmf\Http\Message\HttpRequest;
+use Xmf\Http\Message\HttpResponse;
+use Xmf\Http\Middleware\Pipeline;
 use Xmf\Repository\RepositoryInterface;
-use Xmf\Http\Pipeline;
 
 /**
  * Base REST API controller with CRUD scaffolding.
+ *
+ * Every request goes through the middleware first, for example a check of the login. An action only
+ * runs, and only looks at the data, when the middleware lets the request pass:
+ *
+ *     $request = HttpRequest::fromGlobals();
+ *     $response = $request->isMethod('POST') ? $api->store($request) : $api->index($request);
+ *     $response->emit();
+ *
+ * The id comes from the attribute "id" (a route) or from the query, the data from the body.
+ * To change an action, override its handle…() method.
  *
  * @tier     api
  * @source   Pi Engine
@@ -25,147 +37,112 @@ use Xmf\Http\Pipeline;
  */
 abstract class ApiController
 {
-    public function __construct(protected readonly RepositoryInterface $repository, protected readonly Pipeline $pipeline)
-    {
+    public function __construct(
+        protected readonly RepositoryInterface $repository,
+        protected readonly Pipeline $pipeline = new Pipeline(),
+    ) {
     }
 
-    public function index(array $request): ApiResponse
+    public function index(HttpRequest $request): HttpResponse
     {
-        $pipelineResult = $this->throughPipeline($request);
-        if ($pipelineResult instanceof ApiResponse) {
-            return $pipelineResult;
-        }
-        $items = $this->repository->findAll();
-        return new ApiResponse(true, $items);
+        return $this->run($request, $this->handleIndex(...));
     }
 
-    public function show(array $request): ApiResponse
+    public function show(HttpRequest $request): HttpResponse
     {
-        $pipelineResult = $this->throughPipeline($request);
-        if ($pipelineResult instanceof ApiResponse) {
-            return $pipelineResult;
-        }
-        $request = $pipelineResult;
-        $id = $this->extractId($request);
-        if ($id === null) {
-            return new ApiResponse(false, null, 'Missing ID', 400);
-        }
-
-        $entity = $this->repository->find($id);
-        if ($entity === null) {
-            return new ApiResponse(false, null, 'Not found', 404);
-        }
-
-        return new ApiResponse(true, $entity);
+        return $this->run($request, $this->handleShow(...));
     }
 
-    public function store(array $request): ApiResponse
+    public function store(HttpRequest $request): HttpResponse
     {
-        $pipelineResult = $this->throughPipeline($request);
-        if ($pipelineResult instanceof ApiResponse) {
-            return $pipelineResult;
-        }
-        $request = $pipelineResult;
-        $data = $request['data'] ?? $request;
-        if (!is_array($data)) {
-            return new ApiResponse(false, null, 'Invalid request payload', 400);
-        }
-        $entity = $this->hydrate($data);
-        $saved = $this->repository->save($entity);
-        return new ApiResponse(true, $saved, 'Created', 201);
+        return $this->run($request, $this->handleStore(...));
     }
 
-    public function update(array $request): ApiResponse
+    public function update(HttpRequest $request): HttpResponse
     {
-        $pipelineResult = $this->throughPipeline($request);
-        if ($pipelineResult instanceof ApiResponse) {
-            return $pipelineResult;
-        }
-        $request = $pipelineResult;
-        $id = $this->extractId($request);
-        if ($id === null) {
-            return new ApiResponse(false, null, 'Missing ID', 400);
-        }
-
-        $entity = $this->repository->find($id);
-        if ($entity === null) {
-            return new ApiResponse(false, null, 'Not found', 404);
-        }
-
-        $data = $request['data'] ?? $request;
-        if (!is_array($data)) {
-            return new ApiResponse(false, null, 'Invalid request payload', 400);
-        }
-        $this->fill($entity, $data);
-        $saved = $this->repository->save($entity);
-        return new ApiResponse(true, $saved);
+        return $this->run($request, $this->handleUpdate(...));
     }
 
-    public function destroy(array $request): ApiResponse
+    public function destroy(HttpRequest $request): HttpResponse
     {
-        $pipelineResult = $this->throughPipeline($request);
-        if ($pipelineResult instanceof ApiResponse) {
-            return $pipelineResult;
-        }
-        $request = $pipelineResult;
-        $id = $this->extractId($request);
-        if ($id === null) {
-            return new ApiResponse(false, null, 'Missing ID', 400);
-        }
-
-        if (is_int($id) || ctype_digit((string) $id)) {
-            $deleted = $this->repository->delete((int) $id);
-        } else {
-            $entity = $this->repository->find($id);
-            $deleted = $entity !== null ? $this->repository->delete($entity) : false;
-        }
-        if (!$deleted) {
-            return new ApiResponse(false, null, 'Not found', 404);
-        }
-
-        return new ApiResponse(true, null, 'Deleted');
+        return $this->run($request, $this->handleDestroy(...));
     }
 
     abstract protected function tableName(): string;
+
+    /** @param array<string, mixed> $data */
     abstract protected function hydrate(array $data): object;
+
+    /** @param array<string, mixed> $data */
     abstract protected function fill(object $entity, array $data): void;
 
-    /**
-     * @param array<string|int, mixed> $request
-     * @return array<string|int, mixed>|ApiResponse
-     */
-    private function throughPipeline(array $request): array|ApiResponse
+    protected function handleIndex(HttpRequest $request): ApiResponse
     {
-        $result = $this->pipeline->handle(
-            $request,
-            static fn(array $req): array => ['request' => $req],
-        );
-
-        if (($result['response'] ?? null) instanceof ApiResponse) {
-            return $result['response'];
-        }
-
-        $processed = $result['request'] ?? $request;
-        /** @var array<string, mixed> */
-        return is_array($processed) ? $processed : $request;
+        return new ApiResponse(true, $this->repository->findAll());
     }
 
-    /** @param array<string|int, mixed> $request */
-    private function extractId(array $request): int|string|null
+    protected function handleShow(HttpRequest $request): ApiResponse
     {
-        $id = $request['id'] ?? null;
-        if ($id === null) {
-            return null;
-        }
+        return $this->withEntity($request, static fn(object $entity): ApiResponse => new ApiResponse(true, $entity));
+    }
 
+    protected function handleStore(HttpRequest $request): ApiResponse
+    {
+        return new ApiResponse(true, $this->repository->save($this->hydrate($request->body)), 'Created', 201);
+    }
+
+    protected function handleUpdate(HttpRequest $request): ApiResponse
+    {
+        return $this->withEntity($request, function (object $entity) use ($request): ApiResponse {
+            $this->fill($entity, $request->body);
+
+            return new ApiResponse(true, $this->repository->save($entity));
+        });
+    }
+
+    protected function handleDestroy(HttpRequest $request): ApiResponse
+    {
+        return $this->withEntity($request, fn(object $entity): ApiResponse => $this->repository->delete($entity)
+            ? new ApiResponse(true, null, 'Deleted')
+            : new ApiResponse(false, null, 'Not found', 404));
+    }
+
+    /** A number is an int. Any other text, such as a ULID, stays as it is. */
+    protected function id(HttpRequest $request): int|string|null
+    {
+        $id = $request->attribute('id') ?? $request->query['id'] ?? null;
         if (is_int($id)) {
             return $id;
         }
-
-        if (is_string($id) && $id !== '') {
-            return $id;
+        if (!is_string($id) || $id === '') {
+            return null;
         }
+        $number = filter_var($id, FILTER_VALIDATE_INT);
 
-        return null;
+        return $number === false ? $id : $number;
+    }
+
+    /** @param \Closure(object): ApiResponse $action */
+    private function withEntity(HttpRequest $request, \Closure $action): ApiResponse
+    {
+        $id = $this->id($request);
+        if ($id === null) {
+            return new ApiResponse(false, null, 'Missing ID', 400);
+        }
+        $entity = $this->repository->find($id);
+
+        return $entity === null ? new ApiResponse(false, null, 'Not found', 404) : $action($entity);
+    }
+
+    /** @param \Closure(HttpRequest): ApiResponse $action */
+    private function run(HttpRequest $request, \Closure $action): HttpResponse
+    {
+        return $this->pipeline->handle($request, static function (HttpRequest $r) use ($action): HttpResponse {
+            $response = $r->attribute(HttpRequest::INVALID_BODY) === true
+                ? new ApiResponse(false, null, 'The body is not a JSON object.', 400)
+                : $action($r);
+
+            return $response->toHttpResponse();
+        });
     }
 }

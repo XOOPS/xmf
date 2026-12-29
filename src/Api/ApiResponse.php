@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace Xmf\Api;
 
+use Xmf\Http\Message\HttpResponse;
+
 /** @tier api  @source Pi Engine  @requires PHP 8.4+ */
 readonly class ApiResponse implements \JsonSerializable
 {
@@ -23,6 +25,12 @@ readonly class ApiResponse implements \JsonSerializable
         public int $statusCode = 200,
         public ?array $meta = null,
     ) {
+    }
+
+    /** The answer for the visitor, also for middleware that stops a request. */
+    public function toHttpResponse(): HttpResponse
+    {
+        return HttpResponse::json($this->jsonSerialize(), $this->statusCode);
     }
 
     public function jsonSerialize(): array

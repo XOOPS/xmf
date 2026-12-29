@@ -19,7 +19,9 @@ use Xmf\Enum\SortOrder;
 use Xmf\Event\DotEvent;
 use Xmf\Event\EventBus;
 use Xmf\Event\ListenerProvider;
-use Xmf\Http\Pipeline;
+use Xmf\Http\Message\HttpRequest;
+use Xmf\Http\Message\HttpResponse;
+use Xmf\Http\Middleware\Pipeline;
 use Xmf\Legacy\Event\PreloadEventBridge;
 use Xmf\Permissions\ItemPermission;
 use Xmf\Presentation\ObjectTable;
@@ -449,18 +451,16 @@ final class DemoModuleTest extends TestCase
         $pipeline = new Pipeline();
         $pipeline->pipe(new AuthMiddleware());
 
-        $handler = function (array $request): array {
-            return ['status' => 200, 'message' => 'OK', 'user' => $request['user']];
-        };
+        $handler = static fn(HttpRequest $r): HttpResponse => HttpResponse::json(['user' => $r->attribute('user')]);
+        $request = new HttpRequest('GET', '/');
 
         // Without user — blocked
-        $result = $pipeline->handle(['action' => 'list'], $handler);
-        $this->assertSame(401, $result['status']);
+        $this->assertSame(401, $pipeline->handle($request, $handler)->status);
 
         // With user — passes through
-        $result = $pipeline->handle(['action' => 'list', 'user' => 'admin'], $handler);
-        $this->assertSame(200, $result['status']);
-        $this->assertSame('admin', $result['user']);
+        $response = $pipeline->handle($request->with('user', 'admin'), $handler);
+        $this->assertSame(200, $response->status);
+        $this->assertSame(['user' => 'admin'], $response->body);
     }
 
     // ----------------------------------------------------------------
@@ -472,32 +472,25 @@ final class DemoModuleTest extends TestCase
         /** @var ArticleApiController $api */
         $api = $this->container->get('api_controller');
 
+        $request = static fn(string $method, array $query = [], array $body = []): HttpRequest
+            => new HttpRequest($method, '/', $query, $body, attributes: ['user' => 'admin']);
+
+        // Without a user, nothing is stored
+        $this->assertSame(401, $api->store(new HttpRequest('POST', '/', body: ['title' => 'No']))->status);
+
         // Store (POST)
-        $response = $api->store(['data' => ['title' => 'API Article', 'body' => 'Via REST']]);
-        $this->assertInstanceOf(ApiResponse::class, $response);
-        $this->assertTrue($response->success);
-        $this->assertSame(201, $response->statusCode);
+        $response = $api->store($request('POST', body: ['title' => 'API Article', 'body' => 'Via REST']));
+        $this->assertSame(201, $response->status);
+        $this->assertTrue($response->body['success']);
 
-        // Index (GET all)
-        $response = $api->index([]);
-        $this->assertTrue($response->success);
+        // Index (GET all), show (GET one), show missing
+        $this->assertCount(1, $api->index($request('GET'))->body['data']);
+        $this->assertSame(200, $api->show($request('GET', ['id' => '1']))->status);
+        $this->assertSame(404, $api->show($request('GET', ['id' => '999']))->status);
 
-        // Show (GET one)
-        $response = $api->show(['id' => 1]);
-        $this->assertTrue($response->success);
-
-        // Show missing
-        $response = $api->show(['id' => 999]);
-        $this->assertFalse($response->success);
-        $this->assertSame(404, $response->statusCode);
-
-        // Update (PUT)
-        $response = $api->update(['id' => 1, 'data' => ['title' => 'Updated Title']]);
-        $this->assertTrue($response->success);
-
-        // Destroy (DELETE)
-        $response = $api->destroy(['id' => 1]);
-        $this->assertTrue($response->success);
+        // Update (PUT), destroy (DELETE)
+        $this->assertSame(200, $api->update($request('PUT', ['id' => '1'], ['title' => 'Updated Title']))->status);
+        $this->assertSame(200, $api->destroy($request('DELETE', ['id' => '1']))->status);
 
         // ApiResponse JSON serialization
         $json = json_encode(new ApiResponse(true, ['test' => 1], 'OK', 200, ['page' => 1]));

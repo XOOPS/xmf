@@ -11,7 +11,7 @@ use Xmf\Config\ConfigSchema;
 use Xmf\Container\Container;
 use Xmf\Event\EventBus;
 use Xmf\Event\ListenerProvider;
-use Xmf\Http\Pipeline;
+use Xmf\Http\Middleware\Pipeline;
 use Xmf\Legacy\Event\PreloadEventBridge;
 use Xmf\Permissions\ItemPermission;
 use Xmf\Repository\Repository;
