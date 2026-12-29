@@ -6,7 +6,7 @@ profile:
   name: qodana.recommended
 
 php:
-  version: "8.2"
+  version: "8.4"
 
 bootstrap: composer install --ignore-platform-reqs --no-interaction --prefer-dist
 

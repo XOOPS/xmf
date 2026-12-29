@@ -16,19 +16,17 @@ jobs:
       matrix:
         include:
           # Lowest supported dependencies test
-          - php: "8.2"
+          - php: "8.4"
             deps: "lowest"
           # Standard tests across all supported versions
-          - php: "8.2"
-          - php: "8.3"
           - php: "8.4"
           - php: "8.5"
           - php: "8.6"
           # Coverage run
-          - php: "8.3"
+          - php: "8.4"
             coverage: true
           # Include NTFS junction handling in the combined coverage report.
-          - php: "8.3"
+          - php: "8.4"
             coverage: true
             os: windows-latest
 

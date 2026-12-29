@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/XOOPS/xmf/actions"><img src="https://img.shields.io/github/actions/workflow/status/XOOPS/xmf/ci.yml?branch=master&label=CI&logo=github" alt="CI Status" /></a>
+  <a href="https://github.com/XOOPS/xmf/actions"><img src="https://img.shields.io/github/actions/workflow/status/XOOPS/xmf/ci.yml?branch=1.8.x&label=CI&logo=github" alt="CI Status" /></a>
   <a href="https://scrutinizer-ci.com/g/XOOPS/xmf/"><img src="https://img.shields.io/scrutinizer/quality/g/XOOPS/xmf/master?logo=scrutinizer" alt="Scrutinizer" /></a>
   <a href="https://packagist.org/packages/xoops/xmf"><img src="https://img.shields.io/packagist/v/xoops/xmf?label=stable&logo=packagist" alt="Packagist Version" /></a>
   <a href="https://packagist.org/packages/xoops/xmf"><img src="https://img.shields.io/packagist/dt/xoops/xmf?logo=packagist&color=blue" alt="Downloads" /></a>
@@ -20,6 +20,9 @@
 </p>
 
 ---
+
+> **This is XMF 1.8, a beta for XOOPS 2.8.** It needs PHP 8.4. XOOPS 2.7 uses [XMF 1.6](https://github.com/XOOPS/xmf/tree/master), and
+> XOOPS 4.0 will use [XMF 2.0](https://github.com/XOOPS/xmf/tree/2.0.x).
 
 ## Why XMF?
 
@@ -121,7 +124,7 @@ xmf/src/
 
 | Requirement | Version |
 |---|---|
-| PHP | 8.2+ |
+| PHP | 8.4+ |
 | XOOPS | 2.7.x or 2.8.x |
 | Composer | Required |
 
