@@ -25,6 +25,8 @@ interface CsrfCheckerInterface
     /**
      * @param bool   $post  true = the token can be used once
      * @param string $token the token from the request, '' when there is none
+     *
+     * @return bool true when the token is valid
      */
     public function check(bool $post, string $token): bool;
 }

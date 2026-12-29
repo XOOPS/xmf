@@ -15,16 +15,7 @@ final class XoopsCsrfCheckerTest extends TestCase
 {
     protected function setUp(): void
     {
-        if (!class_exists('XoopsSecurity', false)) {
-            // Like the class of the core: an empty token would make it look for one in the address.
-            eval('class XoopsSecurity {
-                public array $calls = [];
-                public function check($clearIfValid = true, $token = false, $name = "XOOPS_TOKEN") {
-                    $this->calls[] = [$clearIfValid, $token];
-                    return $token === "valid" || $token === "";
-                }
-            }');
-        }
+        require_once __DIR__ . '/fixtures/XoopsSecurity.php';
     }
 
     public function testAsksTheSecurityClassOfThePage(): void

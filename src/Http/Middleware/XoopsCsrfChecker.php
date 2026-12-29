@@ -30,6 +30,12 @@ final readonly class XoopsCsrfChecker implements CsrfCheckerInterface
     ) {
     }
 
+    /**
+     * @param bool   $post  true = the token can be used once
+     * @param string $token the token from the request, '' when there is none
+     *
+     * @return bool false without a token, and also when XOOPS is not running
+     */
     public function check(bool $post, string $token): bool
     {
         // XOOPS would look for another token in the address when it gets an empty one.

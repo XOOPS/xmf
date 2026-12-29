@@ -25,7 +25,7 @@ use Xmf\Http\Message\HttpResponse;
  * by setting the `is_guest` request attribute, so this middleware never
  * caches when a session cookie is present — it stays pure and testable by
  * depending on that attribute rather than inspecting cookies itself.
- * Every address has its own entry. A module can set the `uri` attribute to
+ * Every address has its own entry, separate for each host name. A module can set the `uri` attribute to
  * choose another name for the page, for example without tracking parameters.
  * Invalidation rides the EventBus (see PurgePageCache convention).
  *
@@ -67,7 +67,8 @@ final readonly class GuestPageCache implements MiddlewareInterface
 
     private function cacheKey(HttpRequest $request): string
     {
-        return 'page.' . hash('xxh128', implode('|', [
+        return 'page.' . hash('xxh128', serialize([
+            (string) $request->header('Host', ''),
             (string) $request->attribute('uri', $request->uri()),
             (string) $request->header('Accept-Language', ''),
             (string) $request->attribute('theme', ''),
