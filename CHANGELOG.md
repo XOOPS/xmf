@@ -1,6 +1,8 @@
 # XMF ChangeLog
 
-## [Unreleased]
+## [2.0.0-alpha2] - 2026-12-28
+
+The second alpha for XOOPS 4.0. Names and methods can still change.
 
 ### Added
 
