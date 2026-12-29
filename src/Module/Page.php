@@ -48,7 +48,7 @@ final class Page
         if ($template !== '') {
             $xoopsOption['template_main'] = $template;
         }
-        // @phpstan-ignore require.fileNotFound (the file is part of the core)
+        // @phpstan-ignore requireOnce.fileNotFound (the file is part of the core)
         require_once XOOPS_ROOT_PATH . '/header.php';
 
         return new self();
@@ -92,7 +92,7 @@ final class Page
         global $xoopsOption, $xoopsConfig, $xoopsModule, $xoopsUser, $xoopsTpl, $xoTheme, $xoopsTheme;
         global $xoopsLogger, $xoopsPreload;
 
-        // @phpstan-ignore require.fileNotFound (the file is part of the core)
+        // @phpstan-ignore requireOnce.fileNotFound (the file is part of the core)
         require_once XOOPS_ROOT_PATH . '/footer.php';
     }
 
