@@ -57,6 +57,15 @@ final class PageVisitorSubmissionTest extends TestCase
         Page::open()->show();
     }
 
+    public function testThePageThatIsOpenAlready(): void
+    {
+        $this->expectOutputString('');
+        $GLOBALS['xoopsTpl'] = new \XmfPageTpl();
+
+        Page::current()->assign(['a' => 1]);
+        self::assertSame(['a' => 1], $GLOBALS['xoopsTpl']->values);
+    }
+
     public function testTheTitleIsEscaped(): void
     {
         $this->expectOutputString('[header none]');
