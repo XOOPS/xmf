@@ -70,7 +70,7 @@ final class Visitor
         return (string) $name;
     }
 
-    /** Empty for a guest. */
+    /** @return string empty for a guest */
     public function email(): string
     {
         /** @var string|null $email */
@@ -79,7 +79,11 @@ final class Visitor
         return (string) $email;
     }
 
-    /** For the parts of the core that want a XoopsUser. null for a guest. */
+    /**
+     * For the parts of the core that want a XoopsUser.
+     *
+     * @return \XoopsUser|null null for a guest
+     */
     public function account(): ?\XoopsUser
     {
         return $this->account;

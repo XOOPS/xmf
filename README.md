@@ -125,7 +125,7 @@ xmf/src/
 | Requirement | Version |
 |---|---|
 | PHP | 8.4+ |
-| XOOPS | 2.7.x or 2.8.x |
+| XOOPS | 2.8.x |
 | Composer | Required |
 
 ### Key Dependencies
