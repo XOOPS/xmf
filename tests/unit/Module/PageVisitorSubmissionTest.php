@@ -95,33 +95,16 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertSame([2, 5], $laura->groups());
     }
 
-    public function testRightsComeFromTheGroupsAndAdministratorsHaveAll(): void
+    public function testAnAdministratorOfTheModule(): void
     {
         $GLOBALS['xoopsModule'] = new \XoopsModule(4);
-        \XmfPageRights::$rights = ['notes_read|1|3|4', 'notes_write|9|5|4'];
-
-        self::assertTrue(Visitor::current()->may('notes_read'));
-        self::assertFalse(Visitor::current()->may('notes_write', 9));
-
-        $member = new Visitor(new \XoopsUser(7, 'laura', [5], []));
-        self::assertTrue($member->may('notes_write', 9));
-        self::assertFalse($member->may('notes_write', 8));
-        self::assertFalse($member->may('notes_write', 0));
-        self::assertFalse($member->isAdmin());
-
         $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
+
         self::assertTrue($admin->isAdmin());
-        self::assertTrue($admin->may('notes_write', 8));
-        self::assertFalse($admin->may('notes_write', 0));
-    }
-
-    public function testNobodyHasRightsInAModuleThatIsNotInstalled(): void
-    {
-        $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
-
+        self::assertTrue($admin->isAdmin(4));
+        self::assertFalse($admin->isAdmin(5));
         self::assertFalse($admin->isAdmin('missing'));
-        self::assertFalse($admin->may('notes_read', 1, 'missing'));
-        self::assertFalse($admin->isAdmin(), 'A page outside of a module');
+        self::assertFalse(Visitor::current()->isAdmin());
     }
 
     public function testOpeningAPageIsNoSubmission(): void

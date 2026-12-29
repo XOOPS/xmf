@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace Xmf\Module;
 
+use Xmf\Permissions\CapabilityPermissionService;
+
 /**
  * The person who looks at the page: a member or a guest.
  *
@@ -32,9 +34,15 @@ namespace Xmf\Module;
  */
 final class Visitor
 {
-    /** @param \XoopsUser|null $account null for a guest */
-    public function __construct(private readonly ?\XoopsUser $account)
+    private ?CapabilityPermissionService $permissions;
+
+    /**
+     * @param \XoopsUser|null                  $account     null for a guest
+     * @param CapabilityPermissionService|null $permissions null for the rights of the site
+     */
+    public function __construct(private readonly ?\XoopsUser $account, ?CapabilityPermissionService $permissions = null)
     {
+        $this->permissions = $permissions;
     }
 
     /** The visitor of this page. */
@@ -70,6 +78,21 @@ final class Visitor
         return (string) $name;
     }
 
+    /** Empty for a guest. */
+    public function email(): string
+    {
+        /** @var string|null $email */
+        $email = $this->account?->getVar('email', 'n');
+
+        return (string) $email;
+    }
+
+    /** For the parts of the core that want a XoopsUser. null for a guest. */
+    public function account(): ?\XoopsUser
+    {
+        return $this->account;
+    }
+
     /** @return list<int> */
     public function groups(): array
     {
@@ -79,60 +102,52 @@ final class Visitor
         return array_map(intval(...), array_values($groups));
     }
 
-    /** @param string $dirname empty for the module of this page */
-    public function isAdmin(string $dirname = ''): bool
+    /** @param string|int $module its folder or its number, empty for the module of this page */
+    public function isAdmin(string|int $module = ''): bool
     {
-        $module = $this->module($dirname);
+        $id = $this->moduleId($module);
 
-        return $module !== null && (bool) $this->account?->isAdmin(self::moduleId($module));
+        return $id > 0 && (bool) $this->account?->isAdmin($id);
     }
 
     /**
-     * Has one of the groups of this visitor the right? Administrators of the module have all rights.
+     * Has this visitor the right, through a group or personally? Administrators of the module have all rights.
      * An item below 1 does not exist, so nobody has a right on it.
      *
-     * @param string $right   name of the right in the permissions of the module
-     * @param int    $item    for a right on single entries, such as a category
-     * @param string $dirname empty for the module of this page
+     * @param string     $right  name of the right in the permissions of the module
+     * @param int        $item   for a right on single entries, such as a category
+     * @param string|int $module its folder or its number, empty for the module of this page
      */
-    public function may(string $right, int $item = 1, string $dirname = ''): bool
+    public function may(string $right, int $item = 1, string|int $module = ''): bool
     {
         if ($item < 1) {
-            // The core would take 0 for "any entry". A number that is missing in a request must not open a door.
+            // A number that is missing in a request must not open a door.
             return false;
         }
-        $module = $this->module($dirname);
-        if ($module === null) {
-            return false;
-        }
-        if ($this->isAdmin($dirname)) {
-            return true;
-        }
+        $this->permissions ??= CapabilityPermissionService::fromXoops();
 
-        /** @var \XoopsGrouppermHandler $rights */
-        $rights = xoops_getHandler('groupperm');
-
-        return $rights->checkRight($right, $item, $this->groups(), self::moduleId($module));
+        return $this->permissions->isAllowed($this->moduleId($module), $right, $this->account, $item);
     }
 
-    private static function moduleId(\XoopsModule $module): int
+    /** 0 when there is no such module */
+    private function moduleId(string|int $module): int
     {
-        /** @var int|string $id */
-        $id = $module->getVar('mid', 'n');
-
-        return (int) $id;
-    }
-
-    private function module(string $dirname): ?\XoopsModule
-    {
-        if ($dirname === '') {
-            $module = $GLOBALS['xoopsModule'] ?? null;
+        if (is_int($module)) {
+            return $module;
+        }
+        if ($module === '') {
+            $object = $GLOBALS['xoopsModule'] ?? null;
         } else {
             /** @var \XoopsModuleHandler $modules */
             $modules = xoops_getHandler('module');
-            $module  = $modules->getByDirname($dirname);
+            $object  = $modules->getByDirname($module);
         }
+        if (!$object instanceof \XoopsModule) {
+            return 0;
+        }
+        /** @var int|string $id */
+        $id = $object->getVar('mid', 'n');
 
-        return $module instanceof \XoopsModule ? $module : null;
+        return (int) $id;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xmf\Auth;
 
+use Xmf\Module\Visitor;
 use Xmf\Permissions\CapabilityPermissionService;
 use Xmf\Permissions\PermissionScope;
 
@@ -18,7 +19,7 @@ use Xmf\Permissions\PermissionScope;
  * policies, and middleware.
  *
  * Usage:
- *   $perms = new ModulePermissions('mymodule', $currentUserProvider);
+ *   $perms = new ModulePermissions('mymodule', Visitor::current());
  *
  *   if ($perms->canEdit('article', $articleId)) { ... }
  *   if ($perms->isModuleAdmin()) { ... }
@@ -35,7 +36,7 @@ final class ModulePermissions
 
     public function __construct(
         private readonly string $moduleDirname,
-        private readonly CurrentUserProvider $user,
+        private readonly Visitor $user,
         ?CapabilityPermissionService $service = null,
     ) {
         $this->permHandler = xoops_getHandler('groupperm');
@@ -57,12 +58,10 @@ final class ModulePermissions
     public function hasPermission(string $permissionName, ?int $itemId = null, ?PermissionScope $scope = null): bool
     {
         $this->service ??= CapabilityPermissionService::fromXoops();
-        $user = $this->user->getUser();
-
         return $this->service->isAllowed(
             $this->moduleId(),
             $permissionName,
-            $user instanceof \XoopsUser ? $user : null,
+            $this->user->account(),
             $itemId ?? PermissionScope::MODULE_ITEM_ID,
             $scope,
         );
@@ -138,7 +137,7 @@ final class ModulePermissions
     {
         return (array) $this->permHandler->getItemIds(
             $permissionName,
-            $this->user->getGroups(),
+            $this->user->groups(),
             $this->moduleId()
         );
     }

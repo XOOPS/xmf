@@ -51,27 +51,6 @@ final class XmfPageSecurity
     }
 }
 
-final class XmfPageRights
-{
-    /** @var list<string> right|item|group|module */
-    public static array $rights = [];
-
-    /** @param list<int> $groups */
-    public function checkRight(string $right, int $item, array $groups, int $module): bool
-    {
-        if ($item === 0) {
-            return true; // like the core, when a group has the right on any entry
-        }
-        foreach ($groups as $group) {
-            if (in_array("$right|$item|$group|$module", self::$rights, true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-}
-
 final class XmfPageModules
 {
     /** Here, only the module "missing" is asked for, and it is not installed. */
@@ -123,11 +102,10 @@ class XoopsUser
     }
 }
 
-function xoops_getHandler(string $name): XmfPageRights|XmfPageModules
+function xoops_getHandler(string $name): XmfPageModules
 {
     return match ($name) {
-        'groupperm' => new XmfPageRights(),
-        'module'    => new XmfPageModules(),
+        'module' => new XmfPageModules(),
     };
 }
 
