@@ -74,10 +74,15 @@ final class XmfPageRights
 
 final class XmfPageModules
 {
-    /** Here, only the module "missing" is asked for, and it is not installed. */
-    public function getByDirname(string $dirname): false
+    /** The folders "notes" and "news" are installed, as numbers 4 and 9. */
+    public function getByDirname(string $dirname): XoopsModule|false
     {
-        return $dirname === 'missing' ? false : throw new LogicException($dirname);
+        return $this->get(['notes' => 4, 'news' => 9][$dirname] ?? 0);
+    }
+
+    public function get(int $id): XoopsModule|false
+    {
+        return in_array($id, [4, 9], true) ? new XoopsModule($id) : false;
     }
 }
 
@@ -108,6 +113,7 @@ class XoopsUser
         return match ("$name $format") {
             'uid n'   => $this->uid,
             'uname n' => $this->uname,
+            'email n' => $this->uname . '@example.com',
         };
     }
 

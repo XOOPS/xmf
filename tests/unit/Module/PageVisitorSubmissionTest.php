@@ -80,6 +80,8 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertFalse($guest->isMember());
         self::assertSame(0, $guest->id());
         self::assertSame('', $guest->name());
+        self::assertSame('', $guest->email());
+        self::assertNull($guest->account());
         self::assertSame([XOOPS_GROUP_ANONYMOUS], $guest->groups());
         self::assertFalse($guest->isAdmin());
     }
@@ -92,6 +94,8 @@ final class PageVisitorSubmissionTest extends TestCase
         self::assertTrue($laura->isMember());
         self::assertSame(7, $laura->id());
         self::assertSame('laura', $laura->name());
+        self::assertSame('laura@example.com', $laura->email());
+        self::assertSame($GLOBALS['xoopsUser'], $laura->account());
         self::assertSame([2, 5], $laura->groups());
     }
 
@@ -111,8 +115,32 @@ final class PageVisitorSubmissionTest extends TestCase
 
         $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
         self::assertTrue($admin->isAdmin());
+        self::assertTrue($admin->isAdmin(4));
+        self::assertTrue($admin->isAdmin('4'));
+        self::assertFalse($admin->isAdmin(5));
         self::assertTrue($admin->may('notes_write', 8));
         self::assertFalse($admin->may('notes_write', 0));
+    }
+
+    public function testTheRightsOfAnotherModule(): void
+    {
+        $GLOBALS['xoopsModule'] = new \XoopsModule(4);
+        \XmfPageRights::$rights = ['news_read|1|5|9'];
+        $member = new Visitor(new \XoopsUser(7, 'laura', [5], []));
+
+        foreach ([9, '9', 'news'] as $news) {
+            self::assertTrue($member->may('news_read', 1, $news));
+            self::assertFalse($member->may('news_write', 1, $news));
+        }
+        self::assertFalse($member->may('news_read'));
+    }
+
+    public function testAnAdministratorHasNoRightsInAModuleThatIsGone(): void
+    {
+        $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4, 99]));
+
+        self::assertFalse($admin->isAdmin(99));
+        self::assertFalse($admin->may('notes_read', 1, 99));
     }
 
     public function testNobodyHasRightsInAModuleThatIsNotInstalled(): void

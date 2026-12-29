@@ -2,12 +2,17 @@
 
 ## [Unreleased]
 
+## [1.8.0-beta1] - 2026-12-29
+
+The first beta of XMF 1.8, the version for XOOPS 2.8. It has everything of XMF 1.6.3 and needs PHP 8.4. XOOPS 2.7 keeps XMF 1.6.
+
 ### Added
 
-* `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
+* `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest, with name, email, groups and rights in this or another module. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
 
 ### Changed
 
+* XMF needs PHP 8.4 or later.
 * XMF no longer asks for the class `Xoops` to find out whether it runs on XOOPS 2.6. So the core can use this name again. `Module\Admin::isXng()` is gone.
 
 ## [1.6.3] - 2026-12-27
