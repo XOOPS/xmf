@@ -59,6 +59,9 @@ final class XmfPageRights
     /** @param list<int> $groups */
     public function checkRight(string $right, int $item, array $groups, int $module): bool
     {
+        if ($item === 0) {
+            return true; // like the core, when a group has the right on any entry
+        }
         foreach ($groups as $group) {
             if (in_array("$right|$item|$group|$module", self::$rights, true)) {
                 return true;
