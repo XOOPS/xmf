@@ -25,8 +25,12 @@ use Xmf\Request;
  *
  * The form needs the token of XOOPS: <{securityToken}> in a template, or a form object with a token.
  *
+ * @category  Xmf\Module\Submission
+ * @package   Xmf
+ * @author    XOOPS Development Team
  * @copyright 2000-2026 XOOPS Project (https://xoops.org)
  * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
+ * @link      https://xoops.org
  */
 final class Submission
 {
@@ -35,6 +39,8 @@ final class Submission
      *
      * @param string $back    page with the form
      * @param string $message empty for the message of XOOPS
+     *
+     * @return bool false when nobody sent a form, true for a form with a valid token. Otherwise the script ends here.
      */
     public static function received(string $back = 'index.php', string $message = ''): bool
     {

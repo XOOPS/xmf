@@ -24,11 +24,17 @@ namespace Xmf\Module;
  * It does the same as header.php, $xoopsTpl and footer.php, which still work.
  * The idea is from XOOPS 2.6: $xoops->header() and $xoops->footer().
  *
+ * @category  Xmf\Module\Page
+ * @package   Xmf
+ * @author    XOOPS Development Team
  * @copyright 2000-2026 XOOPS Project (https://xoops.org)
  * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
+ * @link      https://xoops.org
  */
 final class Page
 {
+    private const ENCODING = 'UTF-8';
+
     private function __construct()
     {
     }
@@ -57,7 +63,7 @@ final class Page
     /** The title in the browser, as plain text. */
     public function title(string $title): self
     {
-        return $this->assign(['xoops_pagetitle' => htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')]);
+        return $this->assign(['xoops_pagetitle' => htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, self::ENCODING)]);
     }
 
     /** @param array<string, mixed> $values for the template, by name */

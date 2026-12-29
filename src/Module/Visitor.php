@@ -23,8 +23,12 @@ namespace Xmf\Module;
  *
  * There is always a visitor, so nobody has to ask whether $xoopsUser is an object.
  *
+ * @category  Xmf\Module\Visitor
+ * @package   Xmf
+ * @author    XOOPS Development Team
  * @copyright 2000-2026 XOOPS Project (https://xoops.org)
  * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
+ * @link      https://xoops.org
  */
 final class Visitor
 {
@@ -33,6 +37,7 @@ final class Visitor
     {
     }
 
+    /** The visitor of this page. */
     public static function current(): self
     {
         // For a guest, the core has an empty text here.
@@ -41,6 +46,7 @@ final class Visitor
         return new self($account instanceof \XoopsUser ? $account : null);
     }
 
+    /** false for a guest */
     public function isMember(): bool
     {
         return $this->account !== null;

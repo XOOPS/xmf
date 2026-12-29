@@ -67,10 +67,14 @@ final class XmfPageRights
 
         return false;
     }
+}
 
+final class XmfPageModules
+{
+    /** Here, only the module "missing" is asked for, and it is not installed. */
     public function getByDirname(string $dirname): false
     {
-        return false;
+        return $dirname === 'missing' ? false : throw new LogicException($dirname);
     }
 }
 
@@ -82,7 +86,7 @@ class XoopsModule
 
     public function getVar(string $name, string $format): int
     {
-        return $this->mid;
+        return $name === 'mid' && $format === 'n' ? $this->mid : throw new LogicException("$name, $format");
     }
 }
 
@@ -98,7 +102,10 @@ class XoopsUser
 
     public function getVar(string $name, string $format): int|string
     {
-        return $name === 'uid' ? $this->uid : $this->uname;
+        return match ("$name $format") {
+            'uid n'   => $this->uid,
+            'uname n' => $this->uname,
+        };
     }
 
     /** @return array<int|string> */
@@ -113,9 +120,12 @@ class XoopsUser
     }
 }
 
-function xoops_getHandler(string $name): XmfPageRights
+function xoops_getHandler(string $name): XmfPageRights|XmfPageModules
 {
-    return new XmfPageRights();
+    return match ($name) {
+        'groupperm' => new XmfPageRights(),
+        'module'    => new XmfPageModules(),
+    };
 }
 
 function redirect_header(string $url, int $seconds, string $message): never
