@@ -17,12 +17,11 @@ The third alpha for XOOPS 4.0. Names and methods can still change.
 * XMF no longer asks for the class `Xoops` to find out whether it runs on XOOPS 2.6. So the core can use this name again. `Module\Admin::isXng()` is gone.
 * `Module\Visitor::may()` uses all rights: those of the groups and those of a single member.
 * `Auth\ModulePermissions` gets a `Visitor`.
-
 * `Http\Middleware\CsrfGuard` also accepts the token from the field `XOOPS_TOKEN_REQUEST` of a form.
 
 ### Fixed
 
-* `Http\Middleware\GuestPageCache` and `GuestFragmentCache` keep a page for every address, also when a module does not set the attribute `uri`.
+* `Http\Middleware\GuestPageCache` and `GuestFragmentCache` keep a page for every address and host name, also when a module does not set the attribute `uri`.
 
 ### Removed
 
