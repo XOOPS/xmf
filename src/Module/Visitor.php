@@ -103,6 +103,10 @@ final class Visitor
         if ($this->isAdmin($dirname)) {
             return true;
         }
+        if ($item < 1) {
+            // The core would take 0 for "any entry". A number that is missing in a request must not open a door.
+            return false;
+        }
 
         /** @var \XoopsGroupPermHandler $rights */
         $rights = xoops_getHandler('groupperm');

@@ -106,6 +106,7 @@ final class PageVisitorSubmissionTest extends TestCase
         $member = new Visitor(new \XoopsUser(7, 'laura', [5], []));
         self::assertTrue($member->may('notes_write', 9));
         self::assertFalse($member->may('notes_write', 8));
+        self::assertFalse($member->may('notes_write', 0));
         self::assertFalse($member->isAdmin());
 
         $admin = new Visitor(new \XoopsUser(1, 'admin', [1], [4]));
