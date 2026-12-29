@@ -15,13 +15,18 @@ namespace Xmf\Http\Middleware;
 
 /**
  * CsrfCheckerInterface — the minimal contract CsrfGuard depends on, so it is
- * unit-testable without a live XOOPS install. `\XoopsSecurity` already
- * exposes a compatible `check(bool $post, string $token): bool` signature
- * and satisfies this interface as-is.
+ * unit-testable without a live XOOPS install. On a XOOPS site, use
+ * `XoopsCsrfChecker`, which asks `$GLOBALS['xoopsSecurity']`.
  *
  * @tier extended
  */
 interface CsrfCheckerInterface
 {
+    /**
+     * @param bool   $post  true = the token can be used once
+     * @param string $token the token from the request, '' when there is none
+     *
+     * @return bool true when the token is valid
+     */
     public function check(bool $post, string $token): bool;
 }

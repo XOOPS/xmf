@@ -97,6 +97,34 @@ final readonly class HttpRequest
         return $this->attributes[$key] ?? $default;
     }
 
+    /**
+     * Path and query, with the parameters in a fixed order: the address of one page.
+     *
+     *     /modules/news/?page=2&topic=5
+     *
+     * @return string never empty
+     */
+    public function uri(): string
+    {
+        $text = http_build_query(self::inOrder($this->query), '', '&', PHP_QUERY_RFC3986);
+
+        return $text === '' ? $this->path : $this->path . '?' . $text;
+    }
+
+    /**
+     * @param array<array-key, mixed> $query
+     *
+     * @return array<array-key, mixed> the same parameters, sorted by name on every level. Lists keep their order.
+     */
+    private static function inOrder(array $query): array
+    {
+        if (!array_is_list($query)) {
+            ksort($query);
+        }
+
+        return array_map(static fn(mixed $value): mixed => is_array($value) ? self::inOrder($value) : $value, $query);
+    }
+
     /** Case-insensitive header lookup. */
     public function header(string $name, ?string $default = null): ?string
     {

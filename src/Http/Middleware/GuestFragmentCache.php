@@ -75,8 +75,9 @@ final readonly class GuestFragmentCache implements MiddlewareInterface
 
     private function cacheKey(HttpRequest $request): string
     {
-        return 'frag.' . hash('xxh128', implode('|', [
-            (string) $request->attribute('uri', ''),
+        return 'frag.' . hash('xxh128', serialize([
+            (string) $request->header('Host', ''),
+            (string) $request->attribute('uri', $request->uri()),
             (string) $request->header('Accept-Language', ''),
             (string) $request->attribute('theme', ''),
             (string) $request->header('X-Requested-Fragment', ''),

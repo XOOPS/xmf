@@ -124,6 +124,67 @@ final class PerformanceMiddlewareTest extends TestCase
         self::assertSame('hello world', $response->body);
     }
 
+    /**
+     * @param class-string<GuestPageCache|GuestFragmentCache> $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('guestCaches')]
+    public function testEveryAddressHasItsOwnEntryWithoutTheUriAttribute(string $class): void
+    {
+        $middleware = new $class($this->inMemoryCache());
+        $next = static fn(HttpRequest $r): HttpResponse => HttpResponse::text($r->uri());
+        $guest = ['is_guest' => true];
+
+        $first = new HttpRequest('GET', '/modules/news/', ['topic' => '5', 'page' => '1'], attributes: $guest);
+        $second = new HttpRequest('GET', '/modules/news/', ['topic' => '5', 'page' => '2'], attributes: $guest);
+        $other = new HttpRequest('GET', '/modules/faq/', ['topic' => '5', 'page' => '1'], attributes: $guest);
+        $sameAsFirst = new HttpRequest('GET', '/modules/news/', ['page' => '1', 'topic' => '5'], attributes: $guest);
+
+        self::assertSame('/modules/news/?page=1&topic=5', $middleware->process($first, $next)->body);
+        self::assertSame('/modules/news/?page=2&topic=5', $middleware->process($second, $next)->body);
+        self::assertSame('/modules/faq/?page=1&topic=5', $middleware->process($other, $next)->body);
+        self::assertSame('HIT', $middleware->process($sameAsFirst, $next)->headers['X-Cache']);
+    }
+
+    /**
+     * @param class-string<GuestPageCache|GuestFragmentCache> $class
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('guestCaches')]
+    public function testHostNamesAndSimilarAddressesAreKeptApart(string $class): void
+    {
+        $middleware = new $class($this->inMemoryCache());
+        $calls = 0;
+        $next = static function (HttpRequest $r) use (&$calls): HttpResponse {
+            $calls++;
+
+            return HttpResponse::text((string) $calls);
+        };
+        $page = static fn(string $path, array $headers): HttpRequest
+            => new HttpRequest('GET', $path, headers: $headers, attributes: ['is_guest' => true]);
+
+        $middleware->process($page('/', ['host' => 'one.example']), $next);
+        $middleware->process($page('/', ['host' => 'two.example']), $next);
+        $middleware->process($page('/a|b', ['accept-language' => 'c']), $next);
+        $middleware->process($page('/a', ['accept-language' => 'b|c']), $next);
+
+        self::assertSame(4, $calls);
+    }
+
+    public function testUriSortsNamesOnEveryLevelButNotLists(): void
+    {
+        $one = new HttpRequest('GET', '/', ['f' => ['b' => '1', 'a' => '2'], 'ids' => ['9', '3']]);
+        $two = new HttpRequest('GET', '/', ['ids' => ['9', '3'], 'f' => ['a' => '2', 'b' => '1']]);
+
+        self::assertSame($one->uri(), $two->uri());
+        self::assertSame('/?f%5Ba%5D=2&f%5Bb%5D=1&ids%5B0%5D=9&ids%5B1%5D=3', $one->uri());
+    }
+
+    /** @return iterable<string, array{class-string}> */
+    public static function guestCaches(): iterable
+    {
+        yield 'page' => [GuestPageCache::class];
+        yield 'fragment' => [GuestFragmentCache::class];
+    }
+
     public function testGuestPageCacheNonGuestPassesThroughWithoutCaching(): void
     {
         $cache = $this->inMemoryCache();
