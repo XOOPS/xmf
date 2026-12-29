@@ -49,11 +49,9 @@ class Admin
     /**
      * Retrieve a module admin instance
      *
-     * If we are on a next generation system this will be the native Xoops\Module\Admin instance.
-     * Older systems with the Frameworks based admin class will get an instance of this class which
-     * provides compatible methods built from the old Frameworks version.
+     * It works with the ModuleAdmin class in Frameworks.
      *
-     * @return object a ModuleAdmin or Xoops\Module\Admin instance.
+     * @return object
      */
     public static function getInstance()
     {
@@ -61,15 +59,10 @@ class Admin
         static $instance;
 
         if ($instance === null) {
-            if (class_exists('\Xoops\Module\Admin', true)) {
-                $instance = new \Xoops\Module\Admin();
-                static::$ModuleAdmin = $instance;
-            } else {
-                include_once $GLOBALS['xoops']->path('Frameworks/moduleclasses/moduleadmin/moduleadmin.php');
-                static::$ModuleAdmin = new \ModuleAdmin();
-                Language::load('xmf');
-                $instance = new static();
-            }
+            include_once $GLOBALS['xoops']->path('Frameworks/moduleclasses/moduleadmin/moduleadmin.php');
+            static::$ModuleAdmin = new \ModuleAdmin();
+            Language::load('xmf');
+            $instance = new static();
         }
 
         return $instance;
@@ -383,26 +376,10 @@ class Admin
         return $return;
     }
 
-    // the following not part of next generation Xoops\Module\Admin
-
-    /**
-     * Are we in a next generation environment?
-     *
-     * not part of next generation Xoops\Module\Admin
-     *
-     * @return bool true if we are in a post XOOPS 2.5.x environment
-     */
-    protected static function isXng()
-    {
-        return class_exists('\Xoops', false);
-    }
-
     /**
      * Get an appropriate imagePath for menu.php use.
      *
      * just to help with other admin things than ModuleAdmin
-     *
-     * not part of next generation Xoops\Module\Admin
      *
      * Returns a module-relative path (e.g. '../../Frameworks/moduleclasses/icons/32/').
      * It is intentionally relative, not an absolute URL: both 2.5 ModuleAdmin
@@ -416,44 +393,11 @@ class Admin
      */
     public static function menuIconPath($image)
     {
-        $image     = ltrim((string) $image, '/');
-        $legacyRel = '../../Frameworks/moduleclasses/icons/32/';
-        $mediaRel  = '../../media/xoops/images/icons/32/';
-
-        if (!static::isXng()) {
-            return $legacyRel . $image;
-        }
-
-        // Under XNG this helper is still reached on installs that ship the legacy
-        // "Frameworks" icons (returning the bare $image left the renderer to build a
-        // broken path such as modules/<dirname>//home.png). Prefer whichever stock
-        // icon set this install actually provides: for a named icon check the file,
-        // for the base-path ('' . '/name.png') call style check the directory.
-        $root = defined('XOOPS_ROOT_PATH') ? rtrim(XOOPS_ROOT_PATH, '/\\') : '';
-        if ('' !== $root) {
-            $present = static function (string $absDir) use ($root, $image): bool {
-                return '' === $image ? is_dir($root . $absDir) : is_file($root . $absDir . $image);
-            };
-            if ($present('/Frameworks/moduleclasses/icons/32/')) {
-                return $legacyRel . $image;
-            }
-            if ($present('/media/xoops/images/icons/32/')) {
-                return $mediaRel . $image;
-            }
-        }
-
-        // Unknown layout (or constants not bootstrapped): fall back to the
-        // next-generation media location, kept relative to stay renderer-safe.
-        return $mediaRel . $image;
+        return '../../Frameworks/moduleclasses/icons/32/' . ltrim((string) $image, '/');
     }
 
     /**
      * Get an appropriate URL for system provided icons.
-     *
-     * Things which were in Frameworks in 2.5 are in media in later versions,
-     * making it harder to use and rely on the standard icons.
-     *
-     * not part of next generation Xoops\Module\Admin
      *
      * @param string $name the image name to provide URL for, or blank
      *                     to just get the URL path.
@@ -478,19 +422,11 @@ class Admin
                 break;
         }
 
-        if (static::isXng()) {
-            $path = '/media/xoops/images/icons/' . $path;
-        } else {
-            $path = '/Frameworks/moduleclasses/icons/' . $path;
-        }
-
-        return(XOOPS_URL . $path . $name);
+        return XOOPS_URL . '/Frameworks/moduleclasses/icons/' . $path . $name;
     }
 
     /**
      * set PayPal for 2.5.x renderAbout
-     *
-     * not part of next generation Xoops\Module\Admin
      *
      * @param string $paypal PayPal identifier for donate button
      *

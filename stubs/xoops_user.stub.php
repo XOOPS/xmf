@@ -19,7 +19,7 @@ class XoopsUser extends XoopsObject
     /**
      * @return bool
      */
-    public function isAdmin() {}
+    public function isAdmin($module_id = null) {}
 
     /**
      * @return array

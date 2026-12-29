@@ -341,8 +341,7 @@ class Yaml
     /**
      * Report a failure of the YAML library that a method caught
      *
-     * XOOPS 2.6 receives it as a core.exception event and the calling method
-     * returns false. Everywhere else it is thrown. Before 1.3.4 it was raised with
+     * It is thrown. Before 1.3.4 it was raised with
      * trigger_error(E_USER_ERROR), which stopped the page in the XOOPS error
      * handler as an uncaught exception does now; PHP 8.4 deprecated that call.
      *
@@ -355,12 +354,6 @@ class Yaml
      */
     protected static function logError($e)
     {
-        if (class_exists('Xoops')) {
-            \Xoops::getInstance()->events()->triggerEvent('core.exception', $e);
-
-            return;
-        }
-
         // Passed on as it is, so a nested call (readWrapped() into loadWrapped())
         // does not wrap the same failure twice.
         throw $e instanceof \RuntimeException ? $e : new \RuntimeException($e->getMessage(), 0, $e);

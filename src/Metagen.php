@@ -93,9 +93,7 @@ class Metagen
      */
     protected static function assignThemeMeta($name, $value)
     {
-        if (class_exists('Xoops', false)) {
-            \Xoops::getInstance()->theme()->addMeta('meta', $name, $value);
-        } elseif (isset($GLOBALS['xoTheme']) && is_object($GLOBALS['xoTheme']) && method_exists($GLOBALS['xoTheme'], 'addMeta')) {
+        if (isset($GLOBALS['xoTheme']) && is_object($GLOBALS['xoTheme']) && method_exists($GLOBALS['xoTheme'], 'addMeta')) {
             $GLOBALS['xoTheme']->addMeta('meta', $name, $value);
         } else {
             // No theme object yet: the template variables class/theme.php and the themes read.
@@ -111,9 +109,7 @@ class Metagen
      */
     protected static function assignTemplateVar($name, $value)
     {
-        if (class_exists('Xoops', false)) {
-            \Xoops::getInstance()->tpl()->assign($name, $value);
-        } elseif (isset($GLOBALS['xoopsTpl']) && is_object($GLOBALS['xoopsTpl']) && method_exists($GLOBALS['xoopsTpl'], 'assign')) {
+        if (isset($GLOBALS['xoopsTpl']) && is_object($GLOBALS['xoopsTpl']) && method_exists($GLOBALS['xoopsTpl'], 'assign')) {
             $GLOBALS['xoopsTpl']->assign($name, $value);
         }
     }
