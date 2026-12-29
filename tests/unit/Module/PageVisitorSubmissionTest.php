@@ -102,6 +102,7 @@ final class PageVisitorSubmissionTest extends TestCase
 
         self::assertTrue($admin->isAdmin());
         self::assertTrue($admin->isAdmin(4));
+        self::assertTrue($admin->isAdmin('4'));
         self::assertFalse($admin->isAdmin(5));
         self::assertFalse($admin->isAdmin('missing'));
         self::assertFalse(Visitor::current()->isAdmin());

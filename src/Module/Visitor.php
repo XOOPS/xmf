@@ -132,8 +132,8 @@ final class Visitor
     /** 0 when there is no such module */
     private function moduleId(string|int $module): int
     {
-        if (is_int($module)) {
-            return $module;
+        if (is_int($module) || ctype_digit($module)) {
+            return (int) $module; // the core often gives a number as text
         }
         if ($module === '') {
             $object = $GLOBALS['xoopsModule'] ?? null;
