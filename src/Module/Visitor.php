@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ You may not change or alter any portion of this comment or credits
+ of supporting developers from this source code or any supporting source code
+ which is considered copyrighted (c) material of the original comment or credit authors.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+namespace Xmf\Module;
+
+/**
+ * The person who looks at the page: a member or a guest.
+ *
+ *     $visitor = Visitor::current();
+ *     if ($visitor->isMember()) { ... }
+ *     if ($visitor->may('toolshed_lend')) { ... }
+ *
+ * There is always a visitor, so nobody has to ask whether $xoopsUser is an object.
+ *
+ * @copyright 2000-2026 XOOPS Project (https://xoops.org)
+ * @license   GNU GPL 2.0 or later (https://www.gnu.org/licenses/gpl-2.0.html)
+ */
+final class Visitor
+{
+    /** @param \XoopsUser|null $account null for a guest */
+    public function __construct(private readonly ?\XoopsUser $account)
+    {
+    }
+
+    public static function current(): self
+    {
+        // For a guest, the core has an empty text here.
+        $account = $GLOBALS['xoopsUser'] ?? null;
+
+        return new self($account instanceof \XoopsUser ? $account : null);
+    }
+
+    public function isMember(): bool
+    {
+        return $this->account !== null;
+    }
+
+    /** 0 for a guest */
+    public function id(): int
+    {
+        /** @var int|string|null $id */
+        $id = $this->account?->getVar('uid', 'n');
+
+        return (int) $id;
+    }
+
+    /** As plain text: escape it in the template. Empty for a guest. */
+    public function name(): string
+    {
+        /** @var string|null $name */
+        $name = $this->account?->getVar('uname', 'n');
+
+        return (string) $name;
+    }
+
+    /** @return list<int> */
+    public function groups(): array
+    {
+        /** @var array<int|string> $groups */
+        $groups = $this->account?->getGroups() ?? [XOOPS_GROUP_ANONYMOUS];
+
+        return array_map(intval(...), array_values($groups));
+    }
+
+    /** @param string $dirname empty for the module of this page */
+    public function isAdmin(string $dirname = ''): bool
+    {
+        $module = $this->module($dirname);
+
+        return $module !== null && (bool) $this->account?->isAdmin(self::moduleId($module));
+    }
+
+    /**
+     * Has one of the groups of this visitor the right? Administrators of the module have all rights.
+     *
+     * @param string $right   name of the right in the permissions of the module
+     * @param int    $item    for a right on single entries, such as a category
+     * @param string $dirname empty for the module of this page
+     */
+    public function may(string $right, int $item = 1, string $dirname = ''): bool
+    {
+        $module = $this->module($dirname);
+        if ($module === null) {
+            return false;
+        }
+        if ($this->isAdmin($dirname)) {
+            return true;
+        }
+
+        /** @var \XoopsGrouppermHandler $rights */
+        $rights = xoops_getHandler('groupperm');
+
+        return $rights->checkRight($right, $item, $this->groups(), self::moduleId($module));
+    }
+
+    private static function moduleId(\XoopsModule $module): int
+    {
+        /** @var int|string $id */
+        $id = $module->getVar('mid', 'n');
+
+        return (int) $id;
+    }
+
+    private function module(string $dirname): ?\XoopsModule
+    {
+        if ($dirname === '') {
+            $module = $GLOBALS['xoopsModule'] ?? null;
+        } else {
+            /** @var \XoopsModuleHandler $modules */
+            $modules = xoops_getHandler('module');
+            $module  = $modules->getByDirname($dirname);
+        }
+
+        return $module instanceof \XoopsModule ? $module : null;
+    }
+}
