@@ -27,6 +27,9 @@ namespace Xmf\Http\Message;
  */
 final readonly class HttpRequest
 {
+    /** Attribute that is true when the body should be JSON, but is no JSON object or list. */
+    public const string INVALID_BODY = 'invalid_body';
+
     /**
      * @param array<string, mixed>  $query
      * @param array<string, mixed>  $body
@@ -43,8 +46,13 @@ final readonly class HttpRequest
     ) {
     }
 
-    /** Build from PHP superglobals (the default front-controller entry). */
-    public static function fromGlobals(): self
+    /**
+     * Build from PHP superglobals (the default front-controller entry). A body with a JSON
+     * content type is decoded, for every method.
+     *
+     * @param string|null $rawBody null = what the browser has sent
+     */
+    public static function fromGlobals(?string $rawBody = null): self
     {
         $headers = [];
         foreach ($_SERVER as $name => $value) {
@@ -56,13 +64,22 @@ final readonly class HttpRequest
             $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
         }
 
+        $body = $_POST;
+        $attributes = [];
+        if (preg_match('#^application/(?:[a-z0-9.+-]+\+)?json\s*(?:;|$)#i', trim($headers['content-type'] ?? '')) === 1) {
+            $rawBody ??= (string) file_get_contents('php://input');
+            $json = $rawBody === '' ? [] : json_decode($rawBody, true);
+            $body = is_array($json) ? $json : [];
+            $attributes = is_array($json) ? [] : [self::INVALID_BODY => true];
+        }
+
         return new self(
             method: strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')),
             path: parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/',
             query: $_GET,
-            body: $_POST,
+            body: $body,
             headers: $headers,
-            attributes: [],
+            attributes: $attributes,
         );
     }
 

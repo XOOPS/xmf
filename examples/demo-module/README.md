@@ -157,7 +157,7 @@ $bus->dispatch(new ArticleEvent('created', 42));
 **Middleware Pipeline** — Chain request processors:
 ```php
 $pipeline->pipe(new AuthMiddleware());
-$result = $pipeline->handle($request, fn($req) => $response);
+$response = $pipeline->handle(HttpRequest::fromGlobals(), fn(HttpRequest $r) => HttpResponse::json([]));
 ```
 
 ---

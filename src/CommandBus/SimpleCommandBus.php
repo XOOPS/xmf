@@ -20,7 +20,7 @@ namespace Xmf\CommandBus;
  * Middleware is executed in registration order (first registered = outermost).
  * The innermost callable resolves the command handler and invokes it.
  *
- * Pipeline pattern mirrors Xmf\Http\Pipeline: array_reduce over array_reverse.
+ * Pipeline pattern mirrors Xmf\Http\Middleware\Pipeline.
  *
  * @tier core
  */

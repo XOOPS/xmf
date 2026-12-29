@@ -17,8 +17,7 @@ use Xmf\Http\Message\HttpRequest;
 use Xmf\Http\Message\HttpResponse;
 
 /**
- * Typed HTTP middleware (Pillar A-2) — replaces the array-based
- * `Xmf\Http\MiddlewareInterface`, which is deprecated.
+ * Typed HTTP middleware (Pillar A-2).
  *
  * Return a response to short-circuit, or `$next($request)` to continue —
  * pass an amended request via `$request->with(...)` for downstream state
