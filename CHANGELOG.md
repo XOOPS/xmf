@@ -4,7 +4,7 @@
 
 ### Added
 
-* `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
+* `Module\Page` opens a page of a module, gives values to its template and shows it. `Module\Visitor` is the person who looks at it, member or guest, with name, email, groups and rights in this or another module. `Module\Submission::received()` tells whether the visitor sent a form with a valid token. They do the same as `header.php`, `footer.php`, `$xoopsUser` and `$xoopsSecurity`, which still work.
 
 ### Changed
 
