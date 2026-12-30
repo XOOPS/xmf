@@ -5,6 +5,11 @@
 ### Added
 
 * `Module\Page::current()` gives the page that something else has opened already. XOOPS uses it for `$xoops->header()` in the administration.
+* `Http\Message\HttpResponse::isPrivate()` tells whether an answer is for one visitor only: it sets a cookie, or its `Cache-Control` says `private`, `no-store` or `no-cache`.
+
+### Changed
+
+* `GuestPageCache` and `GuestFragmentCache` do not keep private answers. Before, a page had to leave the cache out itself.
 
 ## [2.0.0-alpha3] - 2026-12-29
 

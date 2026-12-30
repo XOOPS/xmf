@@ -27,6 +27,7 @@ use Xmf\Http\Message\HttpResponse;
  * depending on that attribute rather than inspecting cookies itself.
  * Every address has its own entry, separate for each host name. A module can set the `uri` attribute to
  * choose another name for the page, for example without tracking parameters.
+ * An answer for one visitor only is never kept, see HttpResponse::isPrivate().
  * Invalidation rides the EventBus (see PurgePageCache convention).
  *
  * @tier extended
@@ -52,9 +53,10 @@ final readonly class GuestPageCache implements MiddlewareInterface
             return new HttpResponse($hit['status'], $hit['body'], $hit['headers'] + ['X-Cache' => 'HIT']);
         }
 
+        /** @var HttpResponse $response */
         $response = $next($request);
 
-        if (200 === $response->status && is_string($response->body)) {
+        if (200 === $response->status && is_string($response->body) && !$response->isPrivate()) {
             $this->cache->set($key, [
                 'status' => 200,
                 'body' => $response->body,

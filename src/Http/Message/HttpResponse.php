@@ -74,6 +74,25 @@ final readonly class HttpResponse
     }
 
     /**
+     * Is this answer for one visitor only? A cache that serves many visitors must not keep it then.
+     *
+     * It is when it sets a cookie, or when its Cache-Control says `private`, `no-store` or `no-cache`.
+     */
+    public function isPrivate(): bool
+    {
+        foreach ($this->headers as $name => $value) {
+            $name = strtolower((string) $name);
+            if ($name === 'set-cookie'
+                || ($name === 'cache-control' && preg_match('/(?:^|[,\s])(?:private|no-store|no-cache)(?:$|[,\s=])/i', $value) === 1)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Emit to the SAPI: status line, headers, encoded body. Kept here (the
      * response-emission half of the front-interop boundary) so entry scripts
      * stay one-liners and json_encode() failure is handled once.

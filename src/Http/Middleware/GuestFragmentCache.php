@@ -31,6 +31,8 @@ use Xmf\Http\Message\HttpResponse;
  * middleware only caches single-target requests — any multi-target
  * request passes straight through, uncached.
  *
+ * An answer for one visitor only is never kept, see HttpResponse::isPrivate().
+ *
  * @tier extended
  */
 final readonly class GuestFragmentCache implements MiddlewareInterface
@@ -60,9 +62,10 @@ final readonly class GuestFragmentCache implements MiddlewareInterface
             return new HttpResponse($hit['status'], $hit['body'], $hit['headers'] + ['X-Cache' => 'HIT']);
         }
 
+        /** @var HttpResponse $response */
         $response = $next($request);
 
-        if (200 === $response->status && is_string($response->body)) {
+        if (200 === $response->status && is_string($response->body) && !$response->isPrivate()) {
             $this->cache->set($key, [
                 'status' => 200,
                 'body' => $response->body,
