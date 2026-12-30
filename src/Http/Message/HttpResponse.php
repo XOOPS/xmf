@@ -77,14 +77,23 @@ final readonly class HttpResponse
      * Is this answer for one visitor only? A cache that serves many visitors must not keep it then.
      *
      * It is when it sets a cookie, or when its Cache-Control says `private`, `no-store` or `no-cache`.
+     * Only the headers of this answer count. A cookie that was sent with setcookie() is not one of them.
+     *
+     * @return bool true when it is for one visitor only
      */
     public function isPrivate(): bool
     {
         foreach ($this->headers as $name => $value) {
             $name = strtolower((string) $name);
-            if ($name === 'set-cookie'
-                || ($name === 'cache-control' && preg_match('/(?:^|[,\s])(?:private|no-store|no-cache)(?:$|[,\s=])/i', $value) === 1)
-            ) {
+            if ($name === 'set-cookie') {
+                return true;
+            }
+            if ($name !== 'cache-control') {
+                continue;
+            }
+            // A word between quotation marks is a value, for example private="X-Name".
+            $directives = (string) preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
+            if (preg_match('/(?:^|[,\s])(?:private|no-store|no-cache)(?:$|[,\s=])/i', $directives) === 1) {
                 return true;
             }
         }

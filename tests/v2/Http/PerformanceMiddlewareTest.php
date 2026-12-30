@@ -93,6 +93,7 @@ final class PerformanceMiddlewareTest extends TestCase
         yield 'no header' => [[], false];
         yield 'public' => [['Cache-Control' => 'public, max-age=60'], false];
         yield 'another word' => [['Cache-Control' => 'max-age=60, x-private-hint'], false];
+        yield 'word inside a value' => [['Cache-Control' => 'public, note="a, private \\" b, no-store"'], false];
         yield 'cookie' => [['Set-Cookie' => 'cart=1'], true];
         yield 'cookie, small letters' => [['set-cookie' => 'cart=1'], true];
         yield 'private' => [['Cache-Control' => 'private'], true];
@@ -101,7 +102,10 @@ final class PerformanceMiddlewareTest extends TestCase
         yield 'no-cache' => [['Cache-Control' => 'no-cache, must-revalidate'], true];
     }
 
-    /** @param array<string, string> $headers */
+    /**
+     * @param array<string, string> $headers
+     * @param bool                  $isPrivate what the headers mean
+     */
     #[DataProvider('answers')]
     public function testGuestCachesSkipPrivateAnswers(array $headers, bool $isPrivate): void
     {
@@ -115,6 +119,18 @@ final class PerformanceMiddlewareTest extends TestCase
             };
             $middleware->process($request, $next);
             self::assertSame($isPrivate ? 'answer 2' : 'answer 1', $middleware->process($request, $next)->body);
+        }
+    }
+
+    public function testGuestCachesDoNotServeAPrivateAnswerOfAnEarlierVersion(): void
+    {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturn(['status' => 200, 'body' => 'old', 'headers' => ['Set-Cookie' => 'cart=1']]);
+        $request = $this->request(attributes: ['is_guest' => true]);
+
+        foreach ([new GuestPageCache($cache), new GuestFragmentCache($cache)] as $middleware) {
+            $response = $middleware->process($request, static fn(): HttpResponse => new HttpResponse(200, 'new'));
+            self::assertSame('new', $response->body);
         }
     }
 
