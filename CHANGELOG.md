@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.8.0-beta2] - 2026-12-30
+
 ### Added
 
 * `Module\Page::current()` gives the page that something else has opened already. XOOPS uses it for `$xoops->header()` in the administration.
