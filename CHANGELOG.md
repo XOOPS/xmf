@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.0.0-alpha4] - 2026-12-30
+
+The fourth alpha for XOOPS 4.0. Names and methods can still change.
+
 ### Added
 
 * `Module\Page::current()` gives the page that something else has opened already. XOOPS uses it for `$xoops->header()` in the administration.
