@@ -31,10 +31,14 @@ use Xmf\Http\Message\HttpResponse;
  * middleware only caches single-target requests — any multi-target
  * request passes straight through, uncached.
  *
+ * An answer for one visitor only is never kept, see HttpResponse::isPrivate().
+ *
  * @tier extended
  */
 final readonly class GuestFragmentCache implements MiddlewareInterface
 {
+    use AnswersGuestsFromCache;
+
     public function __construct(
         private CacheInterface $cache,
         private int $ttl = 300,
@@ -53,24 +57,7 @@ final readonly class GuestFragmentCache implements MiddlewareInterface
             return $next($request);
         }
 
-        $key = $this->cacheKey($request);
-        $hit = $this->cache->get($key);
-
-        if (is_array($hit) && isset($hit['body'], $hit['headers'], $hit['status'])) {
-            return new HttpResponse($hit['status'], $hit['body'], $hit['headers'] + ['X-Cache' => 'HIT']);
-        }
-
-        $response = $next($request);
-
-        if (200 === $response->status && is_string($response->body)) {
-            $this->cache->set($key, [
-                'status' => 200,
-                'body' => $response->body,
-                'headers' => $response->headers,
-            ], $this->ttl);
-        }
-
-        return $response->withHeader('X-Cache', 'MISS');
+        return $this->answer($this->cacheKey($request), $request, $next);
     }
 
     private function cacheKey(HttpRequest $request): string

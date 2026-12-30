@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Xmf\Test\Http;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 use Xmf\Http\Message\HttpRequest;
@@ -82,6 +83,55 @@ final class PerformanceMiddlewareTest extends TestCase
                 return array_key_exists($key, $this->store);
             }
         };
+    }
+
+    // ── Answers for one visitor ──────────────────────────────────
+
+    /** @return iterable<string, array{array<string, string>, bool}> */
+    public static function answers(): iterable
+    {
+        yield 'no header' => [[], false];
+        yield 'public' => [['Cache-Control' => 'public, max-age=60'], false];
+        yield 'another word' => [['Cache-Control' => 'max-age=60, x-private-hint'], false];
+        yield 'word inside a value' => [['Cache-Control' => 'public, note="a, private \\" b, no-store"'], false];
+        yield 'cookie' => [['Set-Cookie' => 'cart=1'], true];
+        yield 'cookie, small letters' => [['set-cookie' => 'cart=1'], true];
+        yield 'private' => [['Cache-Control' => 'private'], true];
+        yield 'private for one field' => [['Cache-Control' => 'max-age=60, private="X-Name"'], true];
+        yield 'no-store' => [['cache-control' => 'max-age=0,No-Store'], true];
+        yield 'no-cache' => [['Cache-Control' => 'no-cache, must-revalidate'], true];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param bool                  $isPrivate what the headers mean
+     */
+    #[DataProvider('answers')]
+    public function testGuestCachesSkipPrivateAnswers(array $headers, bool $isPrivate): void
+    {
+        self::assertSame($isPrivate, (new HttpResponse(200, 'x', $headers))->isPrivate());
+
+        $request = $this->request(attributes: ['is_guest' => true]);
+        foreach ([new GuestPageCache($this->inMemoryCache()), new GuestFragmentCache($this->inMemoryCache())] as $middleware) {
+            $calls = 0;
+            $next = static function () use (&$calls, $headers): HttpResponse {
+                return new HttpResponse(200, 'answer ' . ++$calls, $headers);
+            };
+            $middleware->process($request, $next);
+            self::assertSame($isPrivate ? 'answer 2' : 'answer 1', $middleware->process($request, $next)->body);
+        }
+    }
+
+    public function testGuestCachesDoNotServeAPrivateAnswerOfAnEarlierVersion(): void
+    {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturn(['status' => 200, 'body' => 'old', 'headers' => ['Set-Cookie' => 'cart=1']]);
+        $request = $this->request(attributes: ['is_guest' => true]);
+
+        foreach ([new GuestPageCache($cache), new GuestFragmentCache($cache)] as $middleware) {
+            $response = $middleware->process($request, static fn(): HttpResponse => new HttpResponse(200, 'new'));
+            self::assertSame('new', $response->body);
+        }
     }
 
     // ── GuestPageCache ───────────────────────────────────────────
