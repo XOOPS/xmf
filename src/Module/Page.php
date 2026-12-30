@@ -60,6 +60,16 @@ final class Page
         return new self();
     }
 
+    /**
+     * The page that something else has opened already, for example the administration of XOOPS.
+     *
+     * @return self to give values to its template
+     */
+    public static function current(): self
+    {
+        return new self();
+    }
+
     /** The title in the browser, as plain text. */
     public function title(string $title): self
     {
